@@ -6,6 +6,7 @@ export type CharacterGenderMode =
   | "futa_no_balls"
   | "futa_with_balls";
 export type PixivBarCensorMode = "off" | "white" | "black" | "mosaic";
+export type IphoneWallpaperMode = "off" | "canvas_only" | "lockscreen";
 
 export type SoloSpreadMode = "off" | "pure" | "cum";
 
@@ -72,6 +73,7 @@ export interface CharacterConfig {
   enable_solo_spread?: boolean;
   solo_spread_mode?: SoloSpreadMode;
   pixiv_bar_censor?: PixivBarCensorMode;
+  iphone_wallpaper_mode?: IphoneWallpaperMode;
   other_use_scene_outfit?: boolean;
 
   pos_transparent_bg: boolean;
@@ -106,9 +108,9 @@ export function createDefaultCharacterConfig(): CharacterConfig {
     extra_char_tags: "",
     gender_mode: "normal",
 
-    body_preset: "纤细娇小（原版默认 slender, petite）",
-    bust_preset: "平胸贫乳（flat chest, small breasts）",
-    skin_preset: "自然暖透肤（原版默认）",
+    body_preset: "🔄 不指定体型（随角色原设 · 零注入）",
+    bust_preset: "🔄 不指定胸围（随角色原设 · 零注入）",
+    skin_preset: "🔄 不指定肤色（随角色原设 · 零注入）",
     outfit_preset: "宽松滑肩白T恤·下身真空（故事线默认）",
     outfit_state_mode: "🔄 智能适配穿脱（原设/裙装自动撩裙拨内裤 · 单件上衣自动真空）",
     custom_outfit_tags: "",
@@ -152,6 +154,7 @@ export function createDefaultCharacterConfig(): CharacterConfig {
     enable_solo_spread: false,
     solo_spread_mode: "off",
     pixiv_bar_censor: "off",
+    iphone_wallpaper_mode: "off",
     other_use_scene_outfit: true,
 
     pos_transparent_bg: false,
@@ -230,6 +233,7 @@ export interface NaiApiSettings {
   model: NaiModelId;
   steps: number;
   canvas_preset: string;
+  iphone_wallpaper_mode?: IphoneWallpaperMode;
   scale: number;
   cfg_rescale: number;
   seed: number;
@@ -257,6 +261,7 @@ export function createDefaultNaiApiSettings(): NaiApiSettings {
     model: "nai-diffusion-5-full",
     steps: 28,
     canvas_preset: "🔄 自动跟随本幕推荐画布",
+    iphone_wallpaper_mode: "off",
     scale: 6.5,
     cfg_rescale: 0.0,
     seed: -1,
@@ -323,6 +328,7 @@ export interface GeneratedConfigSnapshot {
   uc_preset_mode: NaiUcPresetMode;
   extra_uc: string;
   append_v5_quality: boolean;
+  iphone_wallpaper_mode?: IphoneWallpaperMode;
 }
 
 export interface GeneratedImageRecord {

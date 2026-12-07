@@ -637,6 +637,13 @@ export function loadApiSettings(): NaiApiSettings {
     ) {
       merged.uc_preset_mode = def.uc_preset_mode;
     }
+    if (
+      merged.iphone_wallpaper_mode !== "off" &&
+      merged.iphone_wallpaper_mode !== "canvas_only" &&
+      merged.iphone_wallpaper_mode !== "lockscreen"
+    ) {
+      merged.iphone_wallpaper_mode = "off";
+    }
     let needsSave = false;
     if (!parsed.uc_preset_migrated_v2) {
       if (!parsed.uc_preset_mode || parsed.uc_preset_mode === "none") {

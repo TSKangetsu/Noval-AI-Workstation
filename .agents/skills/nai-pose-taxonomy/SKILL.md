@@ -4,9 +4,11 @@ description: >-
   Optional spatial composition, camera physics, multi-character partitioning,
   and posture vocabulary palette for NovelAI V4.5 / V5. Covers V5 native RGBA
   transparent cutouts, [Character N (A1..E5)] & source#/target#/mutual# role
-  isolation, optical 1st-person POV consistency, creature/selfie UC collision
-  traps, and progressive reference menus for two-person, multi-person, fantasy,
-  and solo smartphone-selfie compositions.
+  isolation, optical 1st-person POV consistency, specialized contact-channel
+  geometry (knee-pit, armpit, prone rear-sole, visible-hands hair-wrap,
+  unobstructed rear anal), creature/selfie UC collision traps, and progressive
+  reference menus for two-person, multi-person, fantasy, and solo
+  smartphone-selfie compositions.
 ---
 
 # NovelAI V4.5 / V5 Spatial Composition & Posture Palette
@@ -65,7 +67,39 @@ NovelAI V5 resolves conflicting visibility tags by contorting anatomy or flippin
 
 ---
 
-## 5. Optional Vocabulary & Scene Inspiration Menus (`./references/`)
+## 5. Specialized Contact-Channel Geometry & UC Hygiene
+
+Niche contact channels fail in NovelAI V4.5 / V5 when height geometry is ambiguous, limbs overlap the contact crease, or Negative UC collides with visibility modes. Apply these live-verified spatial locks:
+
+1. **Knee-Pit / Popliteal Crease Alignment (Height Alignment + Hands-Off-Shin Lock)**:
+   - Seated or prone knee-pit prompts routinely drift to the ankle, inner thighs, or under the glutes, and hands/cuffs clasping the shin obscure the contact point.
+   - Keep the subject reclining with **hips low** (`reclining on back, hips low`) so the folded knee joint aligns 1:1 with a standing partner's waist height — either lifting both folded knees (`1.55::legs raised::, 1.6::bent knees::, knees together in air, calves folded against hamstrings`) or propping one ankle high on the partner's shoulder (`1.6::one leg up::, ankle on partner's shoulder, other leg bent aside, 1.65::bent knee::, partner standing at knee height`).
+   - Anchor her hands away from her legs (`hands gripping cushion`, stripping furniture words on transparent/outdoor backgrounds), pair with `1.55::penis behind knee::, shaft clamped inside bent knee crease, glans peeking from knee hollow`, and use `1.35::from above::` (never `from side, side view`) in 1st-person POV so the lens does not flip to 3rd-person profile.
+   - **Negative UC**: `hands on leg, hands on shin, holding leg, handjob, sumata, thigh sex, penis between thighs, penis under butt, penis at groin, footjob, soles on penis, shoes, high heels, 3 legs, extra legs`
+
+2. **Armpit Clamping (Downward Sideboob Press & Invisible-Partner UC Guard)**:
+   - Raising the arm overhead (`arm up, hand behind head`) opens the underarm cavity too wide and causes V5 to render a severed, floating shaft stub disconnected from the partner's hips; sleeves and boleros also occlude the underarm.
+   - Clamp the bare upper arm **downward against the side of the breast** (`bare shoulders, bare arms, sleeveless, upper arm pressed against sideboob, elbow bent at side, hand on own chest`) with a standing partner at her side (`partner standing at side`) for continuous shaft alignment, paired with `1.55::armpit sex::, 1.4::armpit::, clamping penis in armpit, smooth hairless armpit`. Strip sleeve, jacket, or bolero tags from the outfit.
+   - **Negative UC**: `arm up, arm raised overhead, hand behind head, floating penis, sleeves, long sleeves, bolero, jacket, armpit hair, paizuri, breasts squeezed together`. **Collision Guard**: Block `floating penis` rather than `disembodied penis` so Negative UC never collides with positive `disembodied penis` tags in invisible-partner or solo-with-shaft scenes.
+
+3. **Prone Rear-Sole Footjob (Anti-Inversion Polarity & Symmetrical Legs)**:
+   - Ambiguous phrases like `upturned soles, heels down` often invert ankles (heels high near glutes, toes pointing downward), and oblique rear angles induce twisted or duplicated legs.
+   - Lock **symmetrical rear framing with thighs pressed together** (`symmetrical rear view, lying on stomach, prone, thighs together, bent knees, calves raised vertically`) and declare explicit sole polarity (`soles facing viewer` or `soles facing partner`, `heels below, toes pointing up`). Omit generic `pov hands` so stray hands do not hover over the soles.
+   - **Negative UC**: `inverted feet, backwards feet, asymmetric legs, twisted legs, 3 legs, extra legs, extra feet, 6 toes, extra toes, fused toes, bad feet, shoes, high heels`
+
+4. **Visible-Hands Hair-Wrap (Anti-Prehensile Hair)**:
+   - Without explicit foreground hand anchoring, V5 drops the subject's arms out of frame and coils hair around the shaft like floating tentacles, or inserts stray viewer hands.
+   - Lock both of her hands visibly in front of her chest (`1.5::hands in frame::, 1.5::both hands holding own hair::, fingers gripping hair around shaft`) paired with `1.55::hairjob::, 1.4::hair wrapped around penis::`.
+   - **Negative UC**: `pov hands, male hands, hands out of frame, arms at sides, arms behind back, prehensile hair, hands-free, extra hands, extra arms, 3 hands`
+
+5. **Unobstructed Rear Anal Garment-Aside & Clean-Surface Hygiene**:
+   - High-leg leotards, reverse bunnysuits, and thongs frequently bisect the anal cleft vertically in rear views, while rear-entry prompts occasionally generate stray dark-red spots or stains on cushions and sheets.
+   - Explicitly displace center-cleft fabric (`unobstructed bare ass, clothes aside`, omitting tight center-strap descriptors such as `highleg` when obstructing) and maintain clear vertical separation from untouched front anatomy (`pussy from behind` in rear postures; tilted pelvis with untouched front folds above in legs-up frontal views).
+   - **Negative UC**: `leotard between butt, thong over anus, covered anus, blood, red spots, stains, vaginal, vaginal penetration, double penetration, 2 penises`
+
+---
+
+## 6. Optional Vocabulary & Scene Inspiration Menus (`./references/`)
 
 Load a reference file below **only when browsing for specific posture mechanics, multi-person grid coordinates, fantasy creature tags, or selfie camera ideas**:
 

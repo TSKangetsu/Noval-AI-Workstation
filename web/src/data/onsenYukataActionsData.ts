@@ -17,6 +17,8 @@ export type OnsenSoloSpreadArchetype =
 
 export interface OnsenSoloSpreadSpec {
   archetype: OnsenSoloSpreadArchetype;
+  strip_base_hand_clause?: string;
+  strip_base_hand_clause?: string;
   spread_outfit_override?: string;
   spread_femboy_outfit_override?: string;
   spread_prop_tags: string;

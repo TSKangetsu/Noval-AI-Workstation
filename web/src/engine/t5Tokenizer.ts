@@ -132,8 +132,16 @@ export function parseStructuredPrompt(rawPrompt: string): {
     return { baseCaption: text, charCaptions: [], useCoords: false };
   }
 
-  const pattern = /\[(Base Prompt|Character\s*\d+(?:\s*\(([A-Ea-e][1-5])\))?)\]\s*:?\s*/gm;
-  const matches: Array<{ index: number; end: number; header: string; coord: string }> = [];
+  const pattern =
+    /\[(Base Prompt|Character\s*\d+(?:\s*\((?:([A-Ea-e][1-5])|([01](?:\.\d+)?)\s*,\s*([01](?:\.\d+)?))\))?)\]\s*:?\s*/gm;
+  const matches: Array<{
+    index: number;
+    end: number;
+    header: string;
+    coord: string;
+    fx?: number;
+    fy?: number;
+  }> = [];
   let m: RegExpExecArray | null;
   while ((m = pattern.exec(text)) !== null) {
     matches.push({
@@ -141,6 +149,8 @@ export function parseStructuredPrompt(rawPrompt: string): {
       end: pattern.lastIndex,
       header: m[1],
       coord: (m[2] || "").toUpperCase(),
+      fx: m[3] !== undefined ? parseFloat(m[3]) : undefined,
+      fy: m[4] !== undefined ? parseFloat(m[4]) : undefined,
     });
   }
 
@@ -165,6 +175,17 @@ export function parseStructuredPrompt(rawPrompt: string): {
       let center = { x: 0.5, y: 0.5 };
       if (cur.coord && cur.coord in POSITION_GRID) {
         center = POSITION_GRID[cur.coord];
+        useCoords = true;
+      } else if (
+        cur.fx !== undefined &&
+        cur.fy !== undefined &&
+        Number.isFinite(cur.fx) &&
+        Number.isFinite(cur.fy)
+      ) {
+        center = {
+          x: Math.max(0, Math.min(1, Number(cur.fx.toFixed(2)))),
+          y: Math.max(0, Math.min(1, Number(cur.fy.toFixed(2)))),
+        };
         useCoords = true;
       }
       charCaptions.push({ char_caption: body, centers: [center] });
@@ -332,8 +353,9 @@ export function splitPromptPosAndNeg(rawPrompt: string): { posPrompt: string; ne
     };
   }
 
-  // Structured multi-character prompt ([Base Prompt] + [Character N (Coord)])
-  const pattern = /\[(Base Prompt|Character\s*\d+(?:\s*\([A-Ea-e][1-5]\))?)\]\s*:?\s*/gm;
+  // Structured multi-character prompt ([Base Prompt] + [Character N (Coord or x, y)])
+  const pattern =
+    /\[(Base Prompt|Character\s*\d+(?:\s*\((?:[A-Ea-e][1-5]|[01](?:\.\d+)?\s*,\s*[01](?:\.\d+)?)\))?)\]\s*:?\s*/gm;
   const matches: Array<{ index: number; end: number; headerRaw: string }> = [];
   let m: RegExpExecArray | null;
   while ((m = pattern.exec(trimmed)) !== null) {

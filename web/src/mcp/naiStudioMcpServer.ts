@@ -44,6 +44,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, "../../..");
 const STANDALONE_HTML_PATH = path.join(REPO_ROOT, "NovelAI_Workbench.html");
+const WEB_PUBLIC_DIR = path.join(REPO_ROOT, "web", "public");
+const WEB_DIST_DIR = path.join(REPO_ROOT, "web", "dist");
 const PREVIEW_DIR = path.join(REPO_ROOT, "outputs", "_mcp_live_preview");
 const NAI_API_CONFIG_PATH = path.join(REPO_ROOT, "nai_api_config.json");
 const NAI_PROXY_TIMEOUT_MS = 180_000;
@@ -51,6 +53,55 @@ const NAI_PROXY_TARGETS: Record<string, string> = {
   image: "image.novelai.net",
   api: "api.novelai.net",
 };
+
+interface PwaStaticAssetSpec {
+  filename: string;
+  headers: Record<string, string>;
+}
+
+const PWA_STATIC_ASSETS = new Map<string, PwaStaticAssetSpec>([
+  [
+    "/manifest.webmanifest",
+    {
+      filename: "manifest.webmanifest",
+      headers: {
+        "Content-Type": "application/manifest+json; charset=utf-8",
+        "Cache-Control": "no-cache",
+      },
+    },
+  ],
+  [
+    "/sw.js",
+    {
+      filename: "sw.js",
+      headers: {
+        "Content-Type": "application/javascript; charset=utf-8",
+        "Cache-Control": "no-cache",
+        "Service-Worker-Allowed": "/",
+      },
+    },
+  ],
+  [
+    "/icon-192.png",
+    {
+      filename: "icon-192.png",
+      headers: {
+        "Content-Type": "image/png",
+        "Cache-Control": "public, max-age=86400",
+      },
+    },
+  ],
+  [
+    "/icon-512.png",
+    {
+      filename: "icon-512.png",
+      headers: {
+        "Content-Type": "image/png",
+        "Cache-Control": "public, max-age=86400",
+      },
+    },
+  ],
+]);
 
 function isJpegBuffer(buf: Buffer): boolean {
   return buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
@@ -914,6 +965,31 @@ class BridgeHub {
       return;
     }
 
+    if (req.method === "GET") {
+      const pwaSpec = PWA_STATIC_ASSETS.get(reqUrl.pathname);
+      if (pwaSpec) {
+        const publicPath = path.join(WEB_PUBLIC_DIR, pwaSpec.filename);
+        const distPath = path.join(WEB_DIST_DIR, pwaSpec.filename);
+        const resolvedPath = fs.existsSync(publicPath)
+          ? publicPath
+          : fs.existsSync(distPath)
+            ? distPath
+            : null;
+        if (resolvedPath) {
+          const assetBuf = fs.readFileSync(resolvedPath);
+          res.writeHead(200, {
+            ...pwaSpec.headers,
+            "Content-Length": String(assetBuf.length),
+          });
+          res.end(assetBuf);
+        } else {
+          res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+          res.end(`PWA asset not found: ${pwaSpec.filename}`);
+        }
+        return;
+      }
+    }
+
     if (req.method === "GET" && reqUrl.pathname === "/health") {
       const ordered = this.getOrderedClients();
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
@@ -1289,7 +1365,7 @@ const MCP_TOOLS = [
   {
     name: "nai_update_config",
     description:
-      "Directly push configuration changes to the open NovelAI_Workbench.html webpage in real time. Supports updating any CharacterConfig field (char_tag, extra_char_tags, gender_mode: 'normal'|'femboy'|'futa_no_balls'|'futa_with_balls', body_preset, bust_preset, outfit_preset, custom_outfit_tags, outfit_state_mode, style_preset, lighting_preset, pos_stage, pos_male_mode, pos_scene, enable_condom, enable_uterus_xray, solo_spread_mode: 'off'|'pure'|'cum', enable_solo_spread, pixiv_bar_censor: 'off'|'white'|'black'|'mosaic', other_use_scene_outfit, free_action_tags, free_action_prose, free_action_nsfw, etc.), NaiApiSettings (model, steps, scale, cfg_rescale, canvas_preset, seed, batch_count, auto_upscale_replace), action_mode ('positions' | 'multi_angle' | 'other' | 'free'), and active_scene_id ('P01'..'P51' | 'MP01'..'MP15' | 'TN01'..'TN12' | 'BG01'..'BG20' | 'MA0'..'MA11' | 'MA7A'..'MA7E' | 'SF01'..'SF30' | 'KTD01'..'KTD60' | 'KT01'..'KT46' | 'PLD01'..'PLD22' | 'PL01'..'PL11' | 'CV01'..'CV07' | 'BT01'..'BT08' | 'HWD01'..'HWD15' | 'PS01'..'PS04' | 'CP01'..'CP12' | 'AFD01'..'AFD15' | 'ONS01'..'ONS55' | 'CAR01'..'CAR25' | 'MTS01'..'MTS15' | 'FREE').",
+      "Directly push configuration changes to the open NovelAI_Workbench.html webpage in real time. Supports updating any CharacterConfig field (char_tag, extra_char_tags, gender_mode: 'normal'|'femboy'|'futa_no_balls'|'futa_with_balls', body_preset, bust_preset, outfit_preset, custom_outfit_tags, outfit_state_mode, style_preset, lighting_preset, pos_stage, pos_male_mode, pos_scene, enable_condom, enable_uterus_xray, solo_spread_mode: 'off'|'pure'|'cum', enable_solo_spread, pixiv_bar_censor: 'off'|'white'|'black'|'mosaic', other_use_scene_outfit, free_action_tags, free_action_prose, free_action_nsfw, etc.), NaiApiSettings (model, steps, scale, cfg_rescale, canvas_preset, iphone_wallpaper_mode: 'off'|'canvas_only'|'lockscreen', seed, batch_count, auto_upscale_replace), action_mode ('positions' | 'multi_angle' | 'other' | 'free'), and active_scene_id ('P01'..'P51' | 'MP01'..'MP15' | 'TN01'..'TN12' | 'BG01'..'BG20' | 'MA0'..'MA11' | 'MA7A'..'MA7E' | 'SF01'..'SF30' | 'KTD01'..'KTD60' | 'KT01'..'KT46' | 'PLD01'..'PLD22' | 'PL01'..'PL11' | 'CV01'..'CV07' | 'BT01'..'BT08' | 'HWD01'..'HWD15' | 'PS01'..'PS04' | 'CP01'..'CP12' | 'AFD01'..'AFD15' | 'ONS01'..'ONS55' | 'CAR01'..'CAR25' | 'MTS01'..'MTS15' | 'FREE').",
     inputSchema: {
       type: "object",
       properties: {
@@ -1300,7 +1376,7 @@ const MCP_TOOLS = [
         api_settings: {
           type: "object",
           description:
-            "Partial NaiApiSettings fields to update (model, steps, scale, cfg_rescale, canvas_preset, seed, batch_count, uc_preset_mode, extra_uc, append_v5_quality, auto_upscale_replace).",
+            "Partial NaiApiSettings fields to update (model, steps, scale, cfg_rescale, canvas_preset, iphone_wallpaper_mode: 'off'|'canvas_only'|'lockscreen', seed, batch_count, uc_preset_mode, extra_uc, append_v5_quality, auto_upscale_replace).",
         },
         action_mode: {
           type: "string",

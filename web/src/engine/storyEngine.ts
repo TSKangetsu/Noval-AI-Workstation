@@ -6,11 +6,20 @@ import {
   ALL_POSITIONS_TEMPLATES,
   APRON_ONLY_UC,
   BATHROOM_TOWEL_UC,
+  BEACH_ANTI_INDOOR_POOL_UC,
+  BEACH_BAREFOOT_UC,
+  BEACH_CANON_UNIFORM_BAN_UC,
+  BEACH_CROWD_GUARD_UC,
+  BEACH_LIGHT_DEFAULTS,
+  BEACH_PURE_SPREAD_ANTI_CUM_UC,
+  BEACH_SOLO_PARTNER_BAN_UC,
+  BEACH_SOLO_SPREAD_EXTRA_UC,
   BODY_PRESETS,
   BUILTIN_CHARACTERS,
   BUST_PRESETS,
   CAMPING_BAREFOOT_BAN_UC,
   CAMPING_LIGHT_DEFAULTS,
+  CANON_NEG_UNBLOCK_FOR_BEACH_PICNIC,
   CAR_BAREFOOT_BAN_UC,
   CAR_LIGHT_DEFAULTS,
   CAR_SOLO_PARTNER_BAN_UC,
@@ -35,6 +44,7 @@ import {
   FOOT_ANAT_UC,
   FUTA_APRON_NO_LEGWEAR,
   FUTA_NAKED_APRON_CORE,
+  JAVELIN_BEACH_SKIN_INJECTION,
   KITCHEN_LANDSCAPE_ANTI_LETTERBOX_UC,
   kitchenLegwearTagsFor,
   LEGWEAR_PRESETS,
@@ -59,6 +69,7 @@ import {
   POOL_LIGHT_DEFAULTS,
   POOL_SWIM_UC,
   POOL_SWIMWEAR_SPECS,
+  POSITION_GRID,
   POS_MALE_MODE_PRESETS,
   POS_SCENE_PRESETS,
   POS_STAGE_PRESETS,
@@ -84,6 +95,7 @@ import {
   resolveSoloSpreadMode,
   type CharacterConfig,
   type CharacterGenderMode,
+  type IphoneWallpaperMode,
   type PerspectiveMode,
   type PixivBarCensorMode,
   type ScenePromptItem,
@@ -923,7 +935,7 @@ export function proseIf(
     return `Macro product photo of a painted PVC scale figurine${bgClause}: ${body}`;
   }
   if (isGalDakimakuraCgStyleActive(cfg)) {
-    return `Polished galgame CG, porcelain skin: ${body}`;
+    return `Polished galgame CG: ${body}`;
   }
   return body;
 }
@@ -1111,10 +1123,7 @@ export function buildCommonModules(
   let bodyFullNeg = "";
   if (cfg.enable_body) {
     let bodyNeg: string;
-    [bodyPos, bodyNeg] = BODY_PRESETS[cfg.body_preset] ?? [
-      "slender, petite",
-      "plump, thick thighs",
-    ];
+    [bodyPos, bodyNeg] = BODY_PRESETS[cfg.body_preset] ?? ["", ""];
     if (m6Mode) {
       if (cfg.body_preset.includes("纤细娇小")) {
         bodyPos = "1.3::slender::, 1.3::petite::, narrow hips, small ass";
@@ -1912,9 +1921,13 @@ export function generateScenePrompts(
     const showP = Boolean(cfg.pos_show_penis);
     const condomOn = Boolean(cfg.enable_condom);
     const stageCode = POS_STAGE_PRESETS[cfg.pos_stage] ?? "before";
-    const isManualFemale = ["fingering", "grope_fingering", "clit_tease", "breast_grope"].includes(
-      channel
-    );
+    const isManualFemale = [
+      "fingering",
+      "grope_fingering",
+      "clit_tease",
+      "breast_grope",
+      "anal_fingering",
+    ].includes(channel);
     const isPullOutLike = stageCode === "pull_out" || stageCode === "prolapse";
     const condomBadge =
       !isTentacle &&
@@ -1958,7 +1971,7 @@ export function generateScenePrompts(
               : "";
 
     let posOutfit: string;
-    if (channel === "chest" || channel === "breast_grope") {
+    if (channel === "chest" || channel === "breast_grope" || channel === "paizuri_oral") {
       if (
         cfg.enable_outfit &&
         cfg.enable_clothing_state &&
@@ -1969,6 +1982,22 @@ export function generateScenePrompts(
       } else {
         posOutfit = m.outfit_pos;
       }
+    } else if (channel === "armpit") {
+      const baseArmpitOutfit =
+        cfg.enable_outfit &&
+        cfg.enable_clothing_state &&
+        !m.outfit_pos.includes("nude") &&
+        !m.outfit_pos.includes("bare breasts")
+          ? joinTags(m.outfit_intact, "clothes lift, breasts out, nipples")
+          : m.outfit_pos;
+      const armpitStripRe =
+        /\b(sleeves?|long sleeves|short sleeves|detached sleeves|black sleeves|white sleeves|wide sleeves|juliet sleeves|puffy sleeves|jacket|open jacket|bolero|black bolero|cardigan|coat|blazer|shrug|capelet|arm warmers?)\b/i;
+      posOutfit = splitTopLevelCommaSegments(baseArmpitOutfit)
+        .filter((seg) => {
+          const bare = stripWeightPrefix(seg);
+          return Boolean(bare) && !armpitStripRe.test(bare);
+        })
+        .join(", ");
     } else if (channel === "grope_fingering") {
       if (
         cfg.enable_outfit &&
@@ -1981,13 +2010,32 @@ export function generateScenePrompts(
       } else {
         posOutfit = m.outfit_pos;
       }
-    } else if (channel === "oral" || channel === "hand") {
+    } else if (
+      channel === "oral" ||
+      channel === "oral_cheek" ||
+      channel === "oral_lick" ||
+      channel === "oral_deep" ||
+      channel === "hairjob" ||
+      channel === "hand" ||
+      channel === "belly_rub"
+    ) {
       posOutfit = m.outfit_upper_oral;
+    } else if (
+      (channel === "anal" || channel === "anal_fingering") &&
+      (sceneId === "P72" || sceneId === "P74" || sceneId === "P77")
+    ) {
+      posOutfit = splitTopLevelCommaSegments(m.outfit_pos)
+        .map((seg) => (stripWeightPrefix(seg) === "highleg" ? "clothes aside" : seg))
+        .filter(Boolean)
+        .join(", ");
     } else {
       posOutfit = m.outfit_pos;
     }
 
-    const posLeg = channel === "foot" ? m.leg_foot : m.leg_normal;
+    const posLeg =
+      channel === "foot" || channel === "foot_single" || channel === "knee_pit"
+        ? m.leg_foot
+        : m.leg_normal;
     const poseRaw = isPov ? tpl.pose_pov : tpl.pose_3rd;
 
     let charCoreUsed = m.char_core;
@@ -2011,7 +2059,12 @@ export function generateScenePrompts(
       headUsed = sanitizeStyleForTransparentBg(m.head_pos);
       bgUsed = "2.0::transparent background::, has alpha, alpha transparency, no background";
       bgProse = " isolated on a transparent background";
-      poseUsed = poseRaw.replace(", head on pillow", "").replace(", hands gripping sheet", "");
+      poseUsed = poseRaw
+        .replace(/,\s*head on pillow/gi, "")
+        .replace(/,\s*hands gripping sheet/gi, "")
+        .replace(/,\s*hands on seat/gi, "")
+        .replace(/,\s*hands braced on seat/gi, "")
+        .replace(/,\s*hands gripping cushion/gi, "");
       transNeg =
         "background, simple background, white background, black background, gradient background, " +
         "indoors, outdoors, scenery, furniture, bed, couch, sofa, pillow, window, curtains, wall, floor, drop shadow";
@@ -2106,6 +2159,9 @@ export function generateScenePrompts(
         ? poseRaw
             .replace(/,\s*head on pillow/gi, "")
             .replace(/,\s*hands gripping sheet/gi, "")
+            .replace(/,\s*hands on seat/gi, "")
+            .replace(/,\s*hands braced on seat/gi, "")
+            .replace(/,\s*hands gripping cushion/gi, "")
             .replace(/,\s*(?:\d+(?:\.\d+)?::)?pressed against glass(?:::)?/gi, "")
             .replace(/,\s*(?:\d+(?:\.\d+)?::)?against glass(?:::)?/gi, "")
             .replace(/,\s*palms on glass/gi, "")
@@ -2167,6 +2223,30 @@ export function generateScenePrompts(
         poseUsed = isPov
           ? "1.45::pov::, 1.4::from above::, top-down, high angle, lying on back, 1.35::spread legs::, knees wide apart"
           : "frontal full-body shot, lying on back, both knees drawn high and wide apart, facing viewer";
+      } else if (sceneId === "P52" || sceneId === "P53") {
+        poseUsed = poseUsed.replace(/hands on another's thighs/gi, "hands on own thighs");
+      } else if (sceneId === "P54") {
+        poseUsed = poseUsed
+          .replace(/hands on head,\s*holding wrists/gi, "hands on own neck")
+          .replace(/hands on hair,\s*holding wrists/gi, "hands on own neck");
+      } else if (sceneId === "P62") {
+        poseUsed = poseUsed.replace(/straddling over partner's waist/gi, "kneeling leaning forward");
+      } else if (sceneId === "P63") {
+        poseUsed = poseUsed.replace(/,\s*partner straddling ribcage/gi, "");
+      } else if (sceneId === "P65") {
+        poseUsed = poseUsed
+          .replace(/kneeling beside partner/gi, "kneeling")
+          .replace(/,\s*partner standing at side/gi, "");
+      } else if (sceneId === "P67") {
+        poseUsed = poseUsed.replace(/,\s*partner standing at knee height/gi, "");
+      } else if (sceneId === "P68") {
+        poseUsed = poseUsed
+          .replace(/ankle on partner's shoulder/gi, "single ankle raised high")
+          .replace(/,\s*partner standing at knee height/gi, "");
+      } else if (sceneId === "P72" || sceneId === "P77") {
+        poseUsed = poseUsed
+          .replace(/(?:\d+(?:\.\d+)?::)?spreading another's ass(?:::)?/gi, "reaching back, spreading own ass")
+          .replace(/partner hands spreading glutes/gi, "reaching back, spreading own ass");
       }
     }
 
@@ -2379,12 +2459,42 @@ export function generateScenePrompts(
         partnerProse = " stimulated by the unseen hands of an invisible partner";
         partnerNeg = "1boy, male, male body";
       } else {
-        actorTags = "1girl, solo, female masturbation";
+        actorTags =
+          channel === "anal_fingering"
+            ? "1girl, solo, anal masturbation"
+            : "1girl, solo, female masturbation";
         partnerProse = "";
         partnerNeg = "1boy, male, multiple people";
       }
 
-      if (channel === "breast_grope") {
+      if (channel === "anal_fingering") {
+        const analSpreadTag = isSelfTouch ? "spreading own ass" : "spreading ass";
+        if (stageCode === "before") {
+          organTags = joinTags(
+            `1.45::anal fingering::, finger in ass, anus, ${analSpreadTag}`,
+            af ? "glistening, sweat" : ""
+          );
+          organProse = isSelfTouch
+            ? ", parting her own glutes and teasing deep into her rear entrance with her fingers"
+            : ", as fingers part her glutes and tease deep into her rear entrance";
+        } else if (stageCode === "during") {
+          organTags = `1.45::anal fingering::, finger in ass, anus, orgasm, climax, trembling, sweat`;
+          organProse =
+            ", trembling in intense climax as fingers thrust rapidly inside her parted rear entrance";
+        } else if (stageCode === "after_inside") {
+          organTags = `1.4::anal fingering::, finger in ass, after orgasm, heavy breathing, trembling, sweat`;
+          organProse =
+            ", panting softly right after climax with glistening fingers still buried inside her twitching rear entrance";
+        } else if (stageCode === "prolapse") {
+          organTags = `after anal, 1.5::anal prolapse::, 1.35::prolapse::, wet fingers, trembling, sweat`;
+          organProse =
+            ", just as glistening wet fingers withdraw, leaving a swollen pink anal prolapse trembling open";
+        } else {
+          organTags = `after anal, wet fingers, glistening fingers, 1.2::spread anus::, trembling, sweat`;
+          organProse =
+            ", just as glistening wet fingers withdraw from her parted, twitching rear entrance";
+        }
+      } else if (channel === "breast_grope") {
         const baseGrope = isSelfTouch
           ? "1.4::grabbing own breasts::, squeezing breasts, 1.3::nipple tweak::, pinching nipples, sunken breasts"
           : "1.4::breast grab::, 1.35::grabbing another's breast::, breast grab from behind, groping, 1.3::nipple tweak::, pinching nipples, sunken breasts";
@@ -2539,18 +2649,39 @@ export function generateScenePrompts(
       extraNeg = joinTags(
         partnerNeg,
         "penis, phallus, testicles, dildo, sex toy, vaginal",
-        stageCode === "prolapse" ? "anal prolapse, anal" : ""
+        stageCode === "prolapse" && channel !== "anal_fingering" ? "anal prolapse, anal" : ""
       );
     } else {
       let partnerNeg: string;
       const isSupineOrSidePov =
-        isPov && /^(P0[1-7]|P24)$/.test(sceneId);
+        isPov && /^(P0[1-7]|P24|P63|P66|P67|P68|P70|P73)$/.test(sceneId);
       const suppressGenericPovHands =
-        isPov && /^(P0[1-7]|P24|P30|P31|P32|P34|P35|P36|P37|P39)$/.test(sceneId);
+        isPov &&
+        /^(P0[1-7]|P24|P30|P31|P32|P34|P35|P36|P37|P39|P52|P53|P55|P56|P57|P58|P59|P60|P61|P62|P63|P64|P65|P66|P67|P68|P69|P70|P71|P73|P74)$/.test(
+          sceneId
+        );
       const povCrotchTag =
         isPov &&
         showP &&
-        ["vaginal", "oral", "sixty_nine", "chest", "thigh", "glute"].includes(channel)
+        ([
+          "vaginal",
+          "oral",
+          "oral_cheek",
+          "oral_lick",
+          "oral_deep",
+          "sixty_nine",
+          "chest",
+          "paizuri_oral",
+          "foot_single",
+          "armpit",
+          "knee_pit",
+          "hairjob",
+          "belly_rub",
+          "thigh",
+          "glute",
+          "anal",
+        ].includes(channel) ||
+          (channel === "foot" && sceneId === "P58"))
           ? isSupineOrSidePov
             ? "1.45::pov crotch::, foreshortening"
             : "1.4::pov crotch::"
@@ -2600,7 +2731,7 @@ export function generateScenePrompts(
         partnerNeg = showP ? "1boy, male body, male torso" : "1boy, male, multiple people";
       }
 
-      const isRearPosture = /^(P17|P18|P19|P20|P21|P22|P44|P49)$/.test(sceneId);
+      const isRearPosture = /^(P17|P18|P19|P20|P21|P22|P44|P49|P72|P74|P76)$/.test(sceneId);
       const cleanActiveAnatPos = m.anat_pos
         .split(",")
         .map((t) => t.trim())
@@ -3001,28 +3132,127 @@ export function generateScenePrompts(
               ", pulling back slightly right after mutual sixty-nine with sticky white cum strings and glistening fluids";
           }
         }
-      } else if (channel === "oral") {
-        const oralCondom = showP && condomOn ? ", 1.3::condom::, 1.25::condom on penis::" : "";
-        const oralUsedCondom =
-          showP && condomOn ? ", 1.35::condom::, 1.3::condom on penis::, 1.35::cum in condom::, used condom" : "";
+      } else if (channel === "anal") {
+        const untouchedFrontCue = isRearPosture ? "pussy from behind" : cleanActiveAnatPos;
+        const analCondomBefore = showP && condomOn ? "1.35::condom::, 1.3::condom on penis::" : "";
+        const analCondomFilled =
+          showP && condomOn
+            ? "1.35::condom::, 1.3::condom on penis::, 1.4::cum in condom::, used condom"
+            : "";
         if (stageCode === "before") {
           if (showP) {
             organTags = joinTags(
-              `oral, fellatio, penis${oralCondom}, open mouth, tongue, saliva`,
+              "1.55::anal::, 1.45::anal penetration::, penis in ass, anus, penis",
+              untouchedFrontCue,
+              analCondomBefore,
+              af ? wtag("glistening", 1.15, f) : ""
+            );
+            organProse = condomOn ? ", wearing a snug translucent condom" : "";
+          } else {
+            organTags = joinTags(
+              "1.35::anus::, puckered anus",
+              untouchedFrontCue,
+              af ? wtag("glistening", 1.15, f) : ""
+            );
+            organProse = "";
+            partnerNeg = joinTags(partnerNeg, "motion lines, emphasis lines, speed lines");
+          }
+        } else if (stageCode === "during") {
+          const baseOrg = showP
+            ? joinTags(
+                "1.55::anal::, 1.45::anal penetration::, penis in ass, anus, penis",
+                untouchedFrontCue,
+                analCondomFilled
+              )
+            : joinTags("1.35::anus::, puckered anus", untouchedFrontCue);
+          organTags = joinTags(
+            baseOrg,
+            "internal cumshot, ejaculation, climax, cum, 1.45::cum in ass::, 1.4::cum overflow::, sweat"
+          );
+          organProse =
+            ", climaxing during deep internal anal ejaculation as thick white cum overflows from her tight rear entrance";
+        } else if (stageCode === "after_inside") {
+          const baseOrg = showP
+            ? joinTags(
+                "1.55::anal::, 1.45::anal penetration::, penis in ass, anus, penis",
+                untouchedFrontCue,
+                analCondomFilled
+              )
+            : joinTags("1.35::anus::, puckered anus", untouchedFrontCue);
+          organTags = joinTags(
+            baseOrg,
+            "after anal, after ejaculation, heavy breathing, cum, 1.45::cum in ass::, 1.45::cum overflow::, 1.35::cumdrip::, cum on ass, sweat"
+          );
+          organProse =
+            ", resting right after deep anal ejaculation while still joined as thick white cum pools and drips down";
+        } else if (stageCode === "prolapse") {
+          const shaftPart = showP
+            ? condomOn
+              ? "penis, erection, used condom, cum in condom"
+              : "penis, erection, cum on penis"
+            : "";
+          organTags = joinTags(
+            "1.4::after anal::, 1.4::pull out::, after sex, 1.5::anal prolapse::, 1.35::prolapse::, cum, 1.45::cum in ass::, 1.45::cumdrip::, 1.45::cum string::, cum on ass, sweat",
+            shaftPart,
+            untouchedFrontCue
+          );
+          organProse =
+            ", right after pulling out, leaving a glistening pink anal prolapse overflowing with thick white cum and sticky strings";
+        } else {
+          const shaftPart = showP
+            ? condomOn
+              ? "penis, erection, used condom, cum in condom"
+              : "penis, erection, cum on penis"
+            : "";
+          organTags = joinTags(
+            "1.4::after anal::, 1.4::pull out::, after sex, 1.25::spread anus::, creampie, cum, 1.6::cum in ass::, 1.5::cum overflow::, 1.45::cumdrip::, 1.45::cum string::, cum on ass, sweat",
+            shaftPart,
+            untouchedFrontCue
+          );
+          organProse =
+            ", right after pulling out, with thick white cum overflowing and stretching sticky strings from her parted rear entrance";
+        }
+      } else if (channel === "oral" || channel === "oral_cheek" || channel === "oral_deep") {
+        const oralCondom = showP && condomOn ? ", 1.3::condom::, 1.25::condom on penis::" : "";
+        const oralUsedCondom =
+          showP && condomOn ? ", 1.35::condom::, 1.3::condom on penis::, 1.35::cum in condom::, used condom" : "";
+        const oralBaseShowP =
+          channel === "oral_cheek"
+            ? `1.4::oral::, 1.4::fellatio::, lips sealed around penis, penis${oralCondom}`
+            : channel === "oral_deep"
+              ? `oral, fellatio, 1.45::deepthroat::, 1.4::irrumatio::, penis${oralCondom}, open mouth, tongue, saliva`
+              : `oral, fellatio, penis${oralCondom}, open mouth, tongue, saliva`;
+        const oralBaseUsedShowP =
+          channel === "oral_cheek"
+            ? `1.4::oral::, 1.4::fellatio::, lips sealed around penis, penis${oralUsedCondom}`
+            : channel === "oral_deep"
+              ? `oral, fellatio, 1.45::deepthroat::, 1.4::irrumatio::, penis${oralUsedCondom}, open mouth, tongue, saliva`
+              : `oral, fellatio, penis${oralUsedCondom}, open mouth, tongue, saliva`;
+        const oralBaseNoP =
+          channel === "oral_cheek"
+            ? "puffed cheek, closed lips, tongue inside cheek"
+            : channel === "oral_deep"
+              ? "1.35::open mouth::, head tilted back, saliva trail"
+              : "1.3::open mouth::, 1.35::o-shaped mouth::, tongue out, saliva";
+        if (stageCode === "before") {
+          if (showP) {
+            organTags = joinTags(
+              oralBaseShowP,
               af ? wtag("saliva trail", 1.2, f) : ""
             );
             organProse = condomOn ? ", wearing a condom" : "";
           } else {
             organTags = joinTags(
-              "1.3::open mouth::, 1.35::o-shaped mouth::, tongue out, saliva",
+              oralBaseNoP,
               af ? wtag("saliva trail", 1.2, f) : ""
             );
-            organProse = ", keeping her mouth hollowed open with tongue extended";
+            organProse =
+              channel === "oral_cheek"
+                ? ", puffing one soft cheek with closed lips"
+                : ", keeping her mouth hollowed open with tongue extended";
           }
         } else if (stageCode === "during") {
-          const baseOrg = showP
-            ? `oral, fellatio, penis${oralUsedCondom}, open mouth, tongue, saliva`
-            : "1.3::open mouth::, 1.35::o-shaped mouth::, tongue out, saliva";
+          const baseOrg = showP ? oralBaseUsedShowP : oralBaseNoP;
           organTags = showP && condomOn
             ? joinTags(baseOrg, "ejaculation, climax, bulging condom", wtag("cum", 1.3, f), "saliva")
             : joinTags(
@@ -3039,9 +3269,7 @@ export function generateScenePrompts(
               : (showP ? "" : ", keeping her mouth hollowed open with tongue extended") +
                 ", during oral ejaculation as thick white cum fills her mouth and overflows past her lips";
         } else if (stageCode === "after_inside") {
-          const baseOrg = showP
-            ? `oral, fellatio, penis${oralUsedCondom}, open mouth, tongue, saliva`
-            : "1.3::open mouth::, 1.35::o-shaped mouth::, tongue out, saliva";
+          const baseOrg = showP ? oralBaseUsedShowP : oralBaseNoP;
           organTags = showP && condomOn
             ? joinTags(baseOrg, "after fellatio, after ejaculation, bulging condom", wtag("cum", 1.3, f), "saliva trail")
             : joinTags(
@@ -3089,13 +3317,42 @@ export function generateScenePrompts(
         let npProse: string;
         let surfaceTags: string[];
         let surfaceEn: string;
-        if (channel === "chest") {
+        if (channel === "oral_lick") {
+          baseBeforeP =
+            "1.45::licking penis::, tongue on penis, shaft lick, licking testicles, open mouth, extended tongue, saliva, penis";
+          baseBeforeNp = "1.35::open mouth::, 1.4::extended tongue::, licking gesture, saliva";
+          mildFluid = af ? wtag("saliva trail", 1.2, f) : "";
+          npProse = ", extending her wet tongue upward with glossy saliva";
+          surfaceTags = [wtag("cum on tongue", 1.35, f), wtag("cum on face", 1.35, f), "saliva trail"];
+          surfaceEn = "extended tongue and lips";
+        } else if (channel === "paizuri_oral") {
+          baseBeforeP =
+            "1.45::paizuri::, 1.35::breasts squeezed together::, cleavage, 1.35::grabbing own breasts::, 1.4::licking penis::, tongue on glans, open mouth, extended tongue, penis, saliva";
+          baseBeforeNp =
+            "1.4::grabbing own breasts::, 1.35::breasts squeezed together::, cleavage, open mouth, extended tongue, saliva";
+          mildFluid = af ? joinTags(wtag("saliva trail", 1.2, f), "sweat") : "";
+          npProse = ", pressing her cleavage inward while extending her wet tongue";
+          surfaceTags = [
+            wtag("cum on breasts", 1.4, f),
+            wtag("cum on tongue", 1.35, f),
+            wtag("cum on face", 1.3, f),
+            "saliva trail",
+          ];
+          surfaceEn = "squeezed cleavage and extended tongue";
+        } else if (channel === "chest") {
           baseBeforeP = "paizuri, breasts squeezed together, cleavage, grabbing own breasts, penis";
           baseBeforeNp = "1.4::grabbing own breasts::, 1.35::breasts squeezed together::, cleavage, paizuri pose";
           mildFluid = af ? joinTags(wtag("glistening", 1.15, f), "sweat") : "";
           npProse = ", pressing her chest together around an open central channel";
           surfaceTags = [wtag("cum on breasts", 1.4, f), wtag("cum on chest", 1.3, f), "facial"];
           surfaceEn = "squeezed cleavage and chest";
+        } else if (channel === "foot_single") {
+          baseBeforeP = "1.45::footjob::, sole on penis, arched foot, toes, penis";
+          baseBeforeNp = "1.4::arched foot::, flexing toes, sole focus";
+          mildFluid = af ? joinTags(wtag("glistening", 1.15, f), "sweat") : "";
+          npProse = ", extending one arched sole and flexing her toes";
+          surfaceTags = [wtag("cum on feet", 1.45, f), wtag("cum on toes", 1.35, f), "cum on sole"];
+          surfaceEn = "arched sole and toes";
         } else if (channel === "foot") {
           baseBeforeP = "footjob, soles together, feet together, penis";
           baseBeforeNp = "1.4::soles together::, arched feet, feet together";
@@ -3103,6 +3360,37 @@ export function generateScenePrompts(
           npProse = ", keeping both soles arched and pressed together";
           surfaceTags = [wtag("cum on feet", 1.45, f), wtag("cum on toes", 1.35, f), "cum on soles"];
           surfaceEn = "pressed soles and toes";
+        } else if (channel === "armpit") {
+          baseBeforeP =
+            "1.55::armpit sex::, 1.4::armpit::, clamping penis in armpit, smooth hairless armpit, penis";
+          baseBeforeNp = "1.45::armpit::, smooth hairless armpit, clamped underarm";
+          mildFluid = af ? joinTags(wtag("glistening", 1.15, f), "sweat") : "";
+          npProse = ", pressing her smooth bare underarm tightly against the side of her chest";
+          surfaceTags = [wtag("cum in armpit", 1.4, f), wtag("cum on sideboob", 1.3, f), "cum on arm"];
+          surfaceEn = "clamped smooth armpit hollow and side chest";
+        } else if (channel === "knee_pit") {
+          baseBeforeP =
+            "1.55::penis behind knee::, shaft clamped inside bent knee crease, glans peeking from knee hollow, penis";
+          baseBeforeNp = "1.4::bent knee::, calf pressed against hamstring, back of knee focus";
+          mildFluid = af ? joinTags(wtag("glistening", 1.15, f), "sweat") : "";
+          npProse = ", folding her bent knee tightly to frame her smooth popliteal crease";
+          surfaceTags = [wtag("cum on legs", 1.4, f), "cum on back of knee", wtag("cum on thighs", 1.3, f)];
+          surfaceEn = "folded knee hollow and calf";
+        } else if (channel === "hairjob") {
+          baseBeforeP = "1.55::hairjob::, 1.4::hair wrapped around penis::, holding own hair, penis";
+          baseBeforeNp = "1.4::holding own hair::, gathering hair locks, coiled hair strands";
+          mildFluid = af ? joinTags(wtag("glistening", 1.15, f), "sweat") : "";
+          npProse = ", gathering and wrapping thick silky locks of her own hair between her hands";
+          surfaceTags = [wtag("cum in hair", 1.4, f), wtag("cum on face", 1.3, f)];
+          surfaceEn = "coiled silky hair strands";
+        } else if (channel === "belly_rub") {
+          baseBeforeP =
+            "1.55::penis on stomach::, shaft pressed against abdomen, glans at navel, pelvic frottage, penis";
+          baseBeforeNp = "1.35::bare stomach::, taut lower abdomen, arched navel";
+          mildFluid = af ? joinTags(wtag("glistening", 1.15, f), "sweat") : "";
+          npProse = ", arching her taut bare stomach and navel upward";
+          surfaceTags = [wtag("cum on stomach", 1.4, f), wtag("cum in navel", 1.35, f)];
+          surfaceEn = "taut bare stomach and navel";
         } else if (channel === "thigh") {
           baseBeforeP = joinTags(m.anat_pos, "sumata, thigh sex, thighs together, penis");
           baseBeforeNp = joinTags(m.anat_pos, "1.35::thighs together::, squeezed thighs");
@@ -3224,7 +3512,7 @@ export function generateScenePrompts(
         partnerNeg,
         penisNeg,
         condomExtraNeg,
-        stageCode === "prolapse" ? "anal prolapse" : ""
+        stageCode === "prolapse" && channel !== "anal" ? "anal prolapse" : ""
       );
 
       if (catTailWrapActive) {
@@ -3375,6 +3663,7 @@ export function generateScenePrompts(
     }
 
     const organTargetsNipple = !isRearNoFacePov && /\bnipples?\b/i.test(organTags);
+    const isAnalChannel = channel === "anal" || channel === "anal_fingering";
     const hasActiveFluidStage = stageCode !== "before" && !isTentacle;
     if ((stageCode === "prolapse" || stageCode === "pull_out" || organTargetsNipple || hasActiveFluidStage) && tailNegUsed) {
       tailNegUsed = tailNegUsed
@@ -3382,13 +3671,15 @@ export function generateScenePrompts(
         .map((t) => {
           const trimmed = t.trim();
           const low = trimmed.toLowerCase();
-          if (stageCode === "pull_out" && low === "gaping") return "gaping anus";
+          if (stageCode === "pull_out" && low === "gaping" && !isAnalChannel) return "gaping anus";
           return trimmed;
         })
         .filter((t) => {
           const low = t.toLowerCase();
           if (!low) return false;
           if (stageCode === "prolapse" && low === "gaping") return false;
+          if (stageCode === "prolapse" && isAnalChannel && low === "anal prolapse") return false;
+          if (stageCode === "pull_out" && isAnalChannel && low === "gaping") return false;
           if (organTargetsNipple && low === "nipples") return false;
           if (hasActiveFluidStage && low === "dripping") return false;
           return true;
@@ -3424,12 +3715,13 @@ export function generateScenePrompts(
     const intentionalCondomXray =
       condomOn && channel === "vaginal" && (stageCode === "during" || stageCode === "after_inside");
     const effectiveUterusXray =
-      Boolean(cfg.enable_uterus_xray) && (cfg.gender_mode ?? "normal") !== "femboy";
+      Boolean(cfg.enable_uterus_xray) &&
+      ((cfg.gender_mode ?? "normal") !== "femboy" || channel === "anal");
     const needsAntiXrayGuard =
       !isTentacle &&
       !effectiveUterusXray &&
       !intentionalCondomXray &&
-      (channel === "vaginal" || (channel === "solo" && stageCode !== "before"));
+      (channel === "vaginal" || channel === "anal" || (channel === "solo" && stageCode !== "before"));
     if (needsAntiXrayGuard) {
       extraNeg = joinTags(
         extraNeg,
@@ -3502,6 +3794,16 @@ export function generateScenePrompts(
           couple3rdTags = "1.35::sex::, 1.35::standing sex::, sex from behind";
         }
         poseUsed = joinTags(couple3rdTags, poseUsed);
+      } else if (showP && channel === "anal") {
+        let couple3rdAnalTags = "1.35::sex from behind::, doggystyle";
+        if (sceneId === "P73") {
+          couple3rdAnalTags = "1.35::missionary::, boy on top";
+        } else if (sceneId === "P74") {
+          couple3rdAnalTags = "1.35::reverse cowgirl::, straddling";
+        } else if (sceneId === "P75") {
+          couple3rdAnalTags = "1.35::spooning::, sex from behind";
+        }
+        poseUsed = joinTags(couple3rdAnalTags, poseUsed);
       }
     }
 
@@ -3662,6 +3964,22 @@ export function generateScenePrompts(
     const isMatsuriNoBacklight =
       !isExplicitDedicatedLight &&
       Boolean(tpl.is_matsuri_scene && matsuriLightSpec && !matsuriLightSpec.backlit);
+    const beachLightSpec = tpl.beach_light_mode
+      ? BEACH_LIGHT_DEFAULTS[tpl.beach_light_mode]
+      : undefined;
+    const isBeachNonDaylight =
+      !isExplicitDedicatedLight &&
+      Boolean(
+        tpl.is_beach_scene &&
+          (tpl.beach_light_mode === "golden_sunset_shoreline" ||
+            tpl.beach_light_mode === "moonlit_bonfire_cove")
+      );
+    const isBeachNoBacklight =
+      !isExplicitDedicatedLight &&
+      Boolean(tpl.is_beach_scene && beachLightSpec && !beachLightSpec.backlit);
+    const isBeachNightBonfire =
+      !isExplicitDedicatedLight &&
+      Boolean(tpl.is_beach_scene && tpl.beach_light_mode === "moonlit_bonfire_cove");
     const isExplicitNonSunlit =
       isExplicitDedicatedLight &&
       sfLightEntry.code !== "kitchen_sunlit_pendant" &&
@@ -3684,6 +4002,7 @@ export function generateScenePrompts(
       !tpl.is_onsen_scene &&
       !tpl.is_car_scene &&
       !tpl.is_matsuri_scene &&
+      !tpl.is_beach_scene &&
       tpl.lighting_mode !== "sunlit_indoor";
     let headUsed = transBg ? sanitizeStyleForTransparentBg(m.head_pos) : m.head_pos;
     const headStripSet = new Set<string>();
@@ -3701,6 +4020,7 @@ export function generateScenePrompts(
         isOnsenNonDaylight ||
         isCarNonDaylight ||
         isMatsuriNonDaylight ||
+        isBeachNonDaylight ||
         isExplicitNonSunlit)
     ) {
       headStripSet.add("sunlight");
@@ -3719,7 +4039,8 @@ export function generateScenePrompts(
       !transBg &&
       ((tpl.is_camping_scene && !tpl.is_inside_tent) ||
         Boolean(tpl.is_outdoor_drip) ||
-        Boolean(tpl.is_outdoor_onsen))
+        Boolean(tpl.is_outdoor_onsen) ||
+        Boolean(tpl.is_beach_scene))
     ) {
       headStripSet.add("indoors");
       headStripSet.add("warm indoor lighting");
@@ -3728,7 +4049,8 @@ export function generateScenePrompts(
       !transBg &&
       ((isOnsenNonDaylight && !/\bbacklight/i.test(tpl.light_tags)) ||
         isCarNoBacklight ||
-        isMatsuriNoBacklight)
+        isMatsuriNoBacklight ||
+        isBeachNoBacklight)
     ) {
       headStripSet.add("backlighting");
     }
@@ -3736,6 +4058,7 @@ export function generateScenePrompts(
       !transBg &&
       (isPoolNight ||
         isSpecimenNocturnalFridge ||
+        isBeachNightBonfire ||
         (!isExplicitDedicatedLight && tpl.camping_light_mode === "warm_campfire_ember"))
     ) {
       for (const pn of [
@@ -3839,6 +4162,8 @@ export function generateScenePrompts(
         (isOnsenNonDaylight && !/\bbacklight/i.test(tpl.light_tags)) ||
         isCarNoBacklight ||
         isMatsuriNoBacklight ||
+        isBeachNoBacklight ||
+        isBeachNightBonfire ||
         (!isExplicitDedicatedLight && tpl.camping_light_mode === "warm_campfire_ember")
           ? SF_BASE_CEL_LIGHT_NO_BACKLIGHT
           : SF_BASE_CEL_LIGHT_BACKLIT;
@@ -3855,7 +4180,8 @@ export function generateScenePrompts(
         tpl.is_aftersex_drip_scene ||
         tpl.is_onsen_scene ||
         tpl.is_car_scene ||
-        tpl.is_matsuri_scene) &&
+        tpl.is_matsuri_scene ||
+        tpl.is_beach_scene) &&
       (genderMode === "futa_no_balls" || genderMode === "futa_with_balls") &&
       headUsed.includes("0.50::artist:doshimash0::") &&
       !headUsed.includes("artist:pija")
@@ -3898,7 +4224,7 @@ export function generateScenePrompts(
     }
     if (tpl.no_face_pov || tpl.is_photo_substitute_scene) {
       const stripCharFaceSet = new Set([
-        ...(tpl.no_face_pov ? ["short face", "round face"] : []),
+        ...(tpl.no_face_pov ? ["short face", "round face", "collarbone", "delicate collarbone"] : []),
         "tareme",
         "tsurime",
         "heterochromia",
@@ -3953,7 +4279,8 @@ export function generateScenePrompts(
     const isSoloSpreadEligibleScene =
       (tpl.is_onsen_scene && !tpl.is_onsen_duo) ||
       (tpl.is_car_scene && Boolean(tpl.is_car_solo)) ||
-      (tpl.is_matsuri_scene && Boolean(tpl.is_matsuri_solo));
+      (tpl.is_matsuri_scene && Boolean(tpl.is_matsuri_solo)) ||
+      (tpl.is_beach_scene && Boolean(tpl.is_beach_solo));
     const soloSpreadSpec =
       soloSpreadMode !== "off" && isSoloSpreadEligibleScene ? tpl.solo_spread_spec : undefined;
     const soloSpreadActive = Boolean(soloSpreadSpec);
@@ -3977,19 +4304,33 @@ export function generateScenePrompts(
         ? soloSpreadSpec!.spread_futa_tags
         : tpl.futa_tags;
 
+    const isJavelinBeachChar = Boolean(
+      tpl.is_beach_scene &&
+        new RegExp(JAVELIN_BEACH_SKIN_INJECTION.match_regex, "i").test(cfg.char_tag || "")
+    );
+    const javelinBeachPrefix =
+      useSceneOutfit && isJavelinBeachChar
+        ? (genderMode === "femboy"
+            ? JAVELIN_BEACH_SKIN_INJECTION.femboy_prefix_template
+            : JAVELIN_BEACH_SKIN_INJECTION.female_futa_prefix_template
+          ).replace("{ponytail}", tpl.javelin_ponytail_tag || "high ponytail")
+        : "";
+    const intactBeachFutaAftermath = Boolean(
+      tpl.is_beach_solo && tpl.is_aftermath_overflow && useSceneOutfit
+    );
+
     const charHasFlatChest = /\bflat chest\b/i.test(charCoreUsed);
     let actorTags = "1girl, solo";
     let genderActionTags = rawFemaleActionTags;
     let genderProse = tpl.female_prose;
-    let genderNeg = charHasFlatChest
-      ? "1boy, male, penis, phallus, futanari, testicles, male chest"
-      : "1boy, male, penis, phallus, futanari, testicles, flat chest";
+    let genderNeg = "1boy, male, penis, phallus, futanari, testicles, male chest";
     let genderBadge = "";
 
     if (genderMode === "femboy") {
       actorTags =
         (tpl.is_aftersex_drip_scene ||
-          ((tpl.is_onsen_scene || tpl.is_car_solo || tpl.is_matsuri_solo) && tpl.chest_covered)) &&
+          ((tpl.is_onsen_scene || tpl.is_car_solo || tpl.is_matsuri_solo || tpl.is_beach_solo) &&
+            tpl.chest_covered)) &&
         useSceneOutfit
           ? "1.55::1boy::, solo, 1.6::otoko no ko::, 1.5::crossdressing::, 1.25::short male::, 1.55::flat chest::, 1.4::flat male chest::, hairless torso"
           : "1.45::1boy::, solo, 1.55::otoko no ko::, 1.45::crossdressing::, 1.35::genderbend::, 1.25::short male::, 1.55::flat chest::, 1.4::flat male chest::, tiny pink nipples, hairless torso";
@@ -4001,8 +4342,9 @@ export function generateScenePrompts(
       );
       genderBadge = " · [🎀伪娘]";
     } else if (genderMode === "futa_no_balls") {
-      actorTags =
-        tpl.is_onsen_scene || tpl.is_car_solo || tpl.is_matsuri_solo
+      actorTags = intactBeachFutaAftermath
+        ? "1girl, solo, 1.6::futanari::, 1.5::futa without balls::"
+        : tpl.is_onsen_scene || tpl.is_car_solo || tpl.is_matsuri_solo || tpl.is_beach_solo
           ? "1girl, solo, 1.6::futanari::, 1.5::futa without balls::, 1.4::small penis::"
           : "1girl, solo, 1.55::futanari::, 1.45::futa without balls::";
       genderActionTags = splitTopLevelCommaSegments(rawFutaActionTags)
@@ -4019,13 +4361,13 @@ export function generateScenePrompts(
         .join(", ");
       genderProse = tpl.futa_prose;
       genderNeg = joinTags(
-        "1boy, male, otoko no ko, crossdressing, yaoi, male chest, testicles, balls, scrotum, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis",
-        charHasFlatChest ? "" : "flat chest"
+        "1boy, male, otoko no ko, crossdressing, yaoi, male chest, pectorals, testicles, balls, scrotum, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis"
       );
       genderBadge = " · [⚡扶他·无蛋]";
     } else if (genderMode === "futa_with_balls") {
-      actorTags =
-        tpl.is_onsen_scene || tpl.is_car_solo || tpl.is_matsuri_solo
+      actorTags = intactBeachFutaAftermath
+        ? "1girl, solo, 1.6::futanari::, 1.45::futa with balls::"
+        : tpl.is_onsen_scene || tpl.is_car_solo || tpl.is_matsuri_solo || tpl.is_beach_solo
           ? "1girl, solo, 1.6::futanari::, 1.45::futa with balls::, 1.4::small penis::, 1.3::small testicles::, testicles"
           : "1girl, solo, 1.55::futanari::, 1.45::futa with balls::, 1.3::small testicles::, testicles";
       genderActionTags = splitTopLevelCommaSegments(rawFutaActionTags)
@@ -4036,8 +4378,7 @@ export function generateScenePrompts(
         .join(", ");
       genderProse = tpl.futa_prose;
       genderNeg = joinTags(
-        "1boy, male, otoko no ko, crossdressing, yaoi, male chest, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, huge testicles, large testicles",
-        charHasFlatChest ? "" : "flat chest"
+        "1boy, male, otoko no ko, crossdressing, yaoi, male chest, pectorals, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, huge testicles, large testicles"
       );
       genderBadge = " · [⚡扶他·有蛋]";
     }
@@ -4045,15 +4386,23 @@ export function generateScenePrompts(
     let outfitTags = "";
     let customOutfitSafeNeg = "";
     if (useSceneOutfit) {
+      let baseSceneOutfit: string;
       if (soloSpreadSpec?.spread_outfit_override) {
-        outfitTags =
+        baseSceneOutfit =
           genderMode === "femboy"
             ? soloSpreadSpec.spread_femboy_outfit_override || soloSpreadSpec.spread_outfit_override
             : soloSpreadSpec.spread_outfit_override;
+      } else if (genderMode === "femboy" && tpl.femboy_outfit) {
+        baseSceneOutfit = tpl.femboy_outfit;
+      } else if (
+        (genderMode === "futa_no_balls" || genderMode === "futa_with_balls") &&
+        tpl.futa_outfit
+      ) {
+        baseSceneOutfit = tpl.futa_outfit;
       } else {
-        outfitTags =
-          genderMode === "femboy" && tpl.femboy_outfit ? tpl.femboy_outfit : tpl.builtin_outfit;
+        baseSceneOutfit = tpl.builtin_outfit;
       }
+      outfitTags = javelinBeachPrefix ? joinTags(javelinBeachPrefix, baseSceneOutfit) : baseSceneOutfit;
     } else if (cfg.enable_outfit) {
       outfitTags = joinTags(m.outfit_pos, m.front_leg_tags);
       if (genderMode === "femboy") {
@@ -4140,6 +4489,13 @@ export function generateScenePrompts(
               : "with her crimson yukata hem tucked into her obi sash"
           );
       }
+      if (soloSpreadSpec.strip_base_hand_clause) {
+        for (const cl of soloSpreadSpec.strip_base_hand_clause.split("|").filter(Boolean)) {
+          if (genderProse.includes(cl)) {
+            genderProse = genderProse.replace(cl, "");
+          }
+        }
+      }
       if (soloSpreadSpec.strip_aftermath_prose) {
         genderProse = genderProse
           .replace(/\s*while white traces glisten down (?:her|his) inner thighs\b/gi, "")
@@ -4168,6 +4524,11 @@ export function generateScenePrompts(
 
     if (tpl.is_onsen_scene && !useSceneOutfit) {
       genderActionTags = stripOnsenSceneGarmentRefs(genderActionTags);
+    }
+    if (tpl.is_beach_scene && !useSceneOutfit) {
+      genderActionTags = genderActionTags
+        .replace(/\s+from(?:\s+taut)?(?:\s+blue)?\s+bikini\b/gi, "")
+        .replace(/,\s*,+/g, ", ");
     }
 
     const useSfDedicatedLight =
@@ -4202,6 +4563,7 @@ export function generateScenePrompts(
                 tpl.is_aftersex_drip_scene ||
                 tpl.is_car_scene ||
                 tpl.is_matsuri_scene ||
+                tpl.is_beach_scene ||
                 useSfDedicatedLight ||
                 isKitchenOverrideLight
               ? tpl.light_tags
@@ -4217,7 +4579,8 @@ export function generateScenePrompts(
         tpl.is_aftersex_drip_scene ||
         tpl.is_onsen_scene ||
         tpl.is_car_scene ||
-        tpl.is_matsuri_scene) &&
+        tpl.is_matsuri_scene ||
+        tpl.is_beach_scene) &&
       genderMode === "femboy"
         ? rawSceneLightTags.replace(/\bher\b/gi, "his")
         : rawSceneLightTags;
@@ -4226,7 +4589,9 @@ export function generateScenePrompts(
       ? tpl.env_tags
           .replace(
             /\bsunlit\b/gi,
-            tpl.is_camping_scene || tpl.is_outdoor_drip || tpl.is_outdoor_onsen ? "" : "indoor"
+            tpl.is_camping_scene || tpl.is_outdoor_drip || tpl.is_outdoor_onsen || tpl.is_beach_scene
+              ? ""
+              : "indoor"
           )
           .replace(/\bsunny\b/gi, "")
           .replace(/\s{2,}/g, " ")
@@ -4238,7 +4603,8 @@ export function generateScenePrompts(
         tpl.is_aftersex_drip_scene ||
         tpl.is_onsen_scene ||
         tpl.is_car_scene ||
-        tpl.is_matsuri_scene) &&
+        tpl.is_matsuri_scene ||
+        tpl.is_beach_scene) &&
       genderMode === "femboy"
         ? femboyPronounClean(rawEffectiveEnvTags)
         : rawEffectiveEnvTags;
@@ -4257,7 +4623,8 @@ export function generateScenePrompts(
         : (tpl.is_aftersex_drip_scene ||
               tpl.is_onsen_scene ||
               tpl.is_car_scene ||
-              tpl.is_matsuri_scene) &&
+              tpl.is_matsuri_scene ||
+              tpl.is_beach_scene) &&
             genderMode === "femboy"
           ? femboyPronounClean(
               activeRawCoreProps
@@ -4276,7 +4643,8 @@ export function generateScenePrompts(
         tpl.is_aftersex_drip_scene ||
         tpl.is_onsen_scene ||
         tpl.is_car_scene ||
-        tpl.is_matsuri_scene) &&
+        tpl.is_matsuri_scene ||
+        tpl.is_beach_scene) &&
       genderMode === "femboy"
         ? tpl.femboy_framing_tags ||
           femboyPronounClean(
@@ -4294,9 +4662,11 @@ export function generateScenePrompts(
     const transNeg = transBg
       ? "background, simple background, white background, black background, gradient background, indoors, outdoors, scenery, furniture, bed, couch, sofa, pillow, window, curtains, wall, floor, drop shadow"
       : "";
-    const camUc = tpl.allow_smartphone_prop
-      ? "mirror, mirror selfie, camera lens, taking picture, phone covering face"
-      : tpl.allow_wall_mirror
+    const camUc = tpl.is_beach_scene
+      ? ""
+      : tpl.allow_smartphone_prop
+        ? "mirror, mirror selfie, camera lens, taking picture, phone covering face"
+        : tpl.allow_wall_mirror
         ? "mirror selfie, holding phone, smartphone, cellphone, mobile phone, camera lens, taking picture"
         : tpl.camera_mode === "mirror"
           ? SF_MIRROR_UC
@@ -4334,10 +4704,18 @@ export function generateScenePrompts(
         sfStyleUnblock.add(cu);
       }
     }
-    if (tpl.keep_wet_clothes || tpl.is_pool_scene) {
+    if (tpl.keep_wet_clothes || tpl.is_pool_scene || tpl.is_beach_scene) {
       sfStyleUnblock.add("wet clothes");
       sfStyleUnblock.add("shiny ass");
       sfStyleUnblock.add("light spots");
+    }
+    if (tpl.is_beach_scene) {
+      sfStyleUnblock.add("oiled");
+      if (useSceneOutfit && isJavelinBeachChar) {
+        sfStyleUnblock.add("crown");
+        sfStyleUnblock.add("tiara");
+        sfStyleUnblock.add("hair crown");
+      }
     }
     if (tpl.unblock_multiple_views) {
       sfStyleUnblock.add("multiple views");
@@ -4370,7 +4748,10 @@ export function generateScenePrompts(
     if (
       !transBg &&
       !isExplicitDedicatedLight &&
-      (tpl.lighting_mode !== "sunlit_indoor" || isKitchenOverrideLight || isPoolNonSunlit)
+      (tpl.lighting_mode !== "sunlit_indoor" ||
+        isKitchenOverrideLight ||
+        isPoolNonSunlit ||
+        isBeachNonDaylight)
     ) {
       for (const dk of [
         "dark",
@@ -4465,6 +4846,11 @@ export function generateScenePrompts(
         sfCanonStrip.add("hat");
       }
       sfCanonStrip.add("socks");
+    }
+    if (useSceneOutfit && tpl.is_beach_scene) {
+      for (const u of CANON_NEG_UNBLOCK_FOR_BEACH_PICNIC) {
+        sfCanonStrip.add(u.toLowerCase());
+      }
     }
     const sfCanonNeg = (m.canon_neg || "")
       .split(",")
@@ -4624,6 +5010,21 @@ export function generateScenePrompts(
       tpl.is_matsuri_scene && useSceneOutfit && tpl.barefoot
         ? "shoes, footwear, sneakers, boots, thighhighs, stockings, socks, pantyhose, wearing geta"
         : "";
+    const beachLightNeg =
+      tpl.is_beach_scene && !transBg && !isExplicitDedicatedLight && beachLightSpec
+        ? beachLightSpec.neg
+        : "";
+    const beachVenueNeg =
+      tpl.is_beach_scene && !transBg
+        ? joinTags(BEACH_ANTI_INDOOR_POOL_UC, BEACH_CROWD_GUARD_UC)
+        : "";
+    const beachUniformBan = tpl.is_beach_scene
+      ? useSceneOutfit
+        ? joinTags(BEACH_CANON_UNIFORM_BAN_UC, sfCanonNeg)
+        : sfCanonNeg
+      : "";
+    const beachBarefootBan =
+      tpl.is_beach_scene && useSceneOutfit && tpl.barefoot ? BEACH_BAREFOOT_UC : "";
     const onsenBarefootBan =
       tpl.is_onsen_scene && useSceneOutfit && (tpl.barefoot || tpl.is_foot_focus)
         ? ONSEN_BAREFOOT_BAN_UC
@@ -4640,7 +5041,8 @@ export function generateScenePrompts(
         tpl.is_aftersex_drip_scene ||
         tpl.is_onsen_scene ||
         tpl.is_car_scene ||
-        tpl.is_matsuri_scene) &&
+        tpl.is_matsuri_scene ||
+        (tpl.is_beach_scene && !tpl.has_sandals_prop)) &&
       (tpl.is_foot_focus || tpl.barefoot)
         ? FOOT_ANAT_UC
         : "";
@@ -4656,7 +5058,8 @@ export function generateScenePrompts(
         tpl.is_aftersex_drip_scene ||
         tpl.is_onsen_scene ||
         tpl.is_car_scene ||
-        tpl.is_matsuri_scene) &&
+        tpl.is_matsuri_scene ||
+        tpl.is_beach_scene) &&
       tpl.canvas.includes("1216x832")
         ? KITCHEN_LANDSCAPE_ANTI_LETTERBOX_UC
         : "";
@@ -4921,6 +5324,38 @@ export function generateScenePrompts(
           negOn,
         })
       );
+    } else if (tpl.is_beach_scene && !tpl.is_beach_solo) {
+      results.push(
+        compileBeachDuoScenePrompt({
+          tpl: {
+            ...tpl,
+            env_tags: effectiveEnvTags,
+            core_prop_tags: effectiveCorePropTags,
+            framing_tags: effectiveFramingTags,
+          },
+          cfg,
+          m,
+          headUsed,
+          charCoreUsed,
+          genderMode,
+          genderBadge,
+          useSceneOutfit,
+          javelinBeachPrefix,
+          outfitTagsFromLeft: useSceneOutfit ? "" : outfitTags,
+          transBg,
+          transNeg,
+          sfSceneLightTags,
+          isExplicitDedicatedLight,
+          beachVenueNeg,
+          beachUniformBan,
+          beachLightNeg,
+          beachBarefootBan,
+          footGuard: sceneFootGuard,
+          landscapeGuard: sceneLandscapeGuard,
+          baseTailNeg,
+          negOn,
+        })
+      );
     } else {
       let soloCondomTags = "";
       let soloCondomBadge = "";
@@ -4936,7 +5371,8 @@ export function generateScenePrompts(
         tpl.is_aftersex_drip_scene ||
         tpl.is_onsen_scene ||
         tpl.is_car_scene ||
-        tpl.is_matsuri_scene
+        tpl.is_matsuri_scene ||
+        tpl.is_beach_scene
       ) {
         const effectiveSoloPrecoital = Boolean(tpl.is_precoital_invite && !soloSpreadCumActive);
         if (cfg.enable_condom) {
@@ -5011,21 +5447,46 @@ export function generateScenePrompts(
                           "",
                           tpl.id
                         )
-                      : "";
+                      : tpl.is_beach_scene && tpl.beach_expr_tags
+                        ? tpl.no_face_pov
+                          ? genderMode === "femboy"
+                            ? femboyPronounClean(tpl.beach_expr_tags)
+                            : tpl.beach_expr_tags
+                          : exprIf(
+                              cfg,
+                              genderMode === "femboy"
+                                ? femboyPronounClean(tpl.beach_expr_tags)
+                                : tpl.beach_expr_tags,
+                              "",
+                              tpl.id
+                            )
+                        : "";
 
       const carSoloChestGuard =
         (tpl.is_car_solo || tpl.is_matsuri_solo) && useSceneOutfit && tpl.chest_covered
           ? "nipples, areolae, bare breasts"
           : "";
+      const beachSoloChestGuard =
+        tpl.is_beach_solo && useSceneOutfit && tpl.chest_covered
+          ? tpl.allow_sideboob
+            ? "nipples, areolae"
+            : "nipples, areolae, bare breasts"
+          : "";
       const matsuriSoloUndergarmentBan =
         tpl.is_matsuri_solo && useSceneOutfit ? MATSURI_UNDERGARMENT_UC : "";
+      const beachSoloAntiCumGuard =
+        tpl.is_beach_solo && tpl.is_precoital_invite && !soloSpreadCumActive
+          ? BEACH_PURE_SPREAD_ANTI_CUM_UC
+          : "";
       let fullNeg = joinTags(
         camUc,
+        beachVenueNeg,
         poolLightNeg,
         aftersexDripLightNeg,
         onsenLightNeg,
         carLightNeg,
         matsuriLightNeg,
+        beachLightNeg,
         poolSwimExtraNeg,
         specimenOutfitGuard,
         aftersexDripDressedGuard,
@@ -5034,18 +5495,25 @@ export function generateScenePrompts(
         onsenBarefootBan,
         carBarefootBan,
         matsuriBarefootBan,
+        beachBarefootBan,
         carSoloChestGuard,
+        beachSoloChestGuard,
         matsuriSoloUndergarmentBan,
+        beachUniformBan,
         tpl.is_car_solo ? CAR_SOLO_PARTNER_BAN_UC : "",
         tpl.is_matsuri_solo ? MATSURI_SOLO_PARTNER_BAN_UC : "",
+        tpl.is_beach_solo ? BEACH_SOLO_PARTNER_BAN_UC : "",
         soloSpreadActive
-          ? tpl.is_matsuri_solo
-            ? MATSURI_SOLO_SPREAD_EXTRA_UC
-            : tpl.is_car_solo
-              ? CAR_SOLO_SPREAD_EXTRA_UC
-              : ONSEN_SOLO_SPREAD_EXTRA_UC
+          ? tpl.is_beach_solo
+            ? BEACH_SOLO_SPREAD_EXTRA_UC
+            : tpl.is_matsuri_solo
+              ? MATSURI_SOLO_SPREAD_EXTRA_UC
+              : tpl.is_car_solo
+                ? CAR_SOLO_SPREAD_EXTRA_UC
+                : ONSEN_SOLO_SPREAD_EXTRA_UC
           : "",
-        soloSpreadPureActive
+        beachSoloAntiCumGuard,
+        soloSpreadPureActive && !tpl.is_beach_solo
           ? tpl.is_matsuri_solo
             ? MATSURI_PURE_SPREAD_ANTI_CUM_UC
             : CAR_SOLO_PURE_SPREAD_ANTI_CUM_UC
@@ -5082,12 +5550,14 @@ export function generateScenePrompts(
         tpl.is_aftersex_drip_scene ||
         tpl.is_onsen_scene ||
         tpl.is_car_scene ||
-        tpl.is_matsuri_scene
+        tpl.is_matsuri_scene ||
+        tpl.is_beach_scene
       ) {
+        const soloNegCap = tpl.is_beach_scene ? 400 : 435;
         const dedupSoloNeg = deduplicateCommaTags(fullNeg);
-        if (encodeT5Len(dedupSoloNeg) > 435) {
+        if (encodeT5Len(dedupSoloNeg) > soloNegCap) {
           const parts = dedupSoloNeg.split(",").map((s) => s.trim()).filter(Boolean);
-          while (parts.length > 20 && encodeT5Len(parts.join(", ")) > 435) {
+          while (parts.length > 20 && encodeT5Len(parts.join(", ")) > soloNegCap) {
             parts.pop();
           }
           fullNeg = parts.join(", ");
@@ -5109,8 +5579,10 @@ export function generateScenePrompts(
             ? `${baseSoloProse.replace(/\b(as|where) (?:she|he)\b/i, `$1 ${m.name}`)}${sfLightProseTail}${transBg ? " Isolated on a transparent background." : ""}`
             : `${m.name} ${baseSoloProse}${sfLightProseTail}${transBg ? " Isolated on a transparent background." : ""}`
         : "";
-      const camBadge = tpl.is_matsuri_scene
-        ? "🎆夏日祭单人"
+      const camBadge = tpl.is_beach_scene
+        ? "🏖️海滩野餐单人"
+        : tpl.is_matsuri_scene
+          ? "🎆夏日祭单人"
         : tpl.is_car_scene
           ? "🚗车内单人"
         : tpl.is_onsen_scene
@@ -5349,6 +5821,8 @@ export function generateScenePrompts(
     isOtherActionScene && Boolean(OTHER_ACTION_TEMPLATES[sceneId].is_car_scene);
   const isMatsuriActionScene =
     isOtherActionScene && Boolean(OTHER_ACTION_TEMPLATES[sceneId].is_matsuri_scene);
+  const isBeachActionScene =
+    isOtherActionScene && Boolean(OTHER_ACTION_TEMPLATES[sceneId].is_beach_scene);
   const suppressPovFacePost =
     (isPosPovLocked &&
       (ALL_POSITIONS_TEMPLATES[sceneId].pov_visibility === "rear_no_face" ||
@@ -5398,6 +5872,7 @@ export function generateScenePrompts(
   // Post-pass 4: Optional Uterus Cross-Section / X-Ray Pass (Kitchen & Pool scenes compile calibrated gender-aware X-Ray directly)
   const activeGenderMode: CharacterGenderMode = cfg.gender_mode ?? "normal";
   const isCreatureSceneId = sceneId.startsWith("TN") || sceneId.startsWith("BG");
+  const isAnalPosScene = ALL_POSITIONS_TEMPLATES[sceneId]?.channel === "anal";
   if (
     cfg.enable_uterus_xray &&
     !isKitchenActionScene &&
@@ -5409,7 +5884,8 @@ export function generateScenePrompts(
     !isCampingActionScene &&
     !isAftersexDripActionScene &&
     !isOnsenActionScene &&
-    (activeGenderMode !== "femboy" || isCreatureSceneId)
+    !isBeachActionScene &&
+    (activeGenderMode !== "femboy" || isCreatureSceneId || isAnalPosScene)
   ) {
     const xraySpec = resolveUterusXraySpec(sceneId, cfg, isPov);
     if (xraySpec) {
@@ -5417,7 +5893,9 @@ export function generateScenePrompts(
         ? activeGenderMode === "femboy"
           ? "fetus, baby, embryo, umbilical cord, skeleton, bones, skull, ribcage, medical diagram, gore, uterus, cervix, womb"
           : "fetus, baby, embryo, umbilical cord, skeleton, bones, skull, ribcage, medical diagram, gore"
-        : "skeleton, bones, skull, ribcage, gore";
+        : isAnalPosScene
+          ? "skeleton, bones, skull, ribcage, gore, uterus, cervix, womb"
+          : "skeleton, bones, skull, ribcage, gore";
       results = results.map((item) => {
         if (item.prompt.startsWith("[Base Prompt]")) return item;
         return {
@@ -5544,6 +6022,7 @@ export function generateScenePrompts(
           !isOnsenActionScene &&
           !isCarActionScene &&
           !isMatsuriActionScene &&
+          !isBeachActionScene &&
           OTHER_ACTION_TEMPLATES[sceneId].lighting_mode !== "sunlit_indoor") ||
         (isOtherActionScene &&
           !isExplicitDedicatedSceneLightingCode(activeLight.code) &&
@@ -5551,6 +6030,9 @@ export function generateScenePrompts(
             Boolean(OTHER_ACTION_TEMPLATES[sceneId].is_nocturnal_fridge) ||
             Boolean(OTHER_ACTION_TEMPLATES[sceneId].is_bathroom_scene) ||
             Boolean(OTHER_ACTION_TEMPLATES[sceneId].is_matsuri_scene) ||
+            (Boolean(OTHER_ACTION_TEMPLATES[sceneId].beach_light_mode) &&
+              (OTHER_ACTION_TEMPLATES[sceneId].beach_light_mode === "golden_sunset_shoreline" ||
+                OTHER_ACTION_TEMPLATES[sceneId].beach_light_mode === "moonlit_bonfire_cove")) ||
             (Boolean(OTHER_ACTION_TEMPLATES[sceneId].onsen_light_mode) &&
               OTHER_ACTION_TEMPLATES[sceneId].onsen_light_mode !== "misty_bamboo_rotenburo") ||
             (Boolean(OTHER_ACTION_TEMPLATES[sceneId].car_light_mode) &&
@@ -5628,7 +6110,8 @@ export function generateScenePrompts(
           }
         }
         nextPrompt = `${posPart}${negSuffix}`;
-      } else if (isNonDaylightScene) {
+      }
+      if (isNonDaylightScene && (!is25dCel || isBeachActionScene || nextPrompt.startsWith("[Base Prompt]"))) {
         // Strip outdoor sun/daylight tags injected by non-2.5D lighting presets (Contre-Jour / Front-Lit / Window Sidelight) on enclosed/night/flash scenes
         const stripSunSet = new Set([
           "sunlight",
@@ -5692,7 +6175,8 @@ export function generateScenePrompts(
           isCampingDuoScene ||
           isOnsenDuoScene ||
           isCarActionScene ||
-          isMatsuriActionScene) &&
+          isMatsuriActionScene ||
+          isBeachActionScene) &&
           !isExplicitDedicatedSceneLightingCode(activeLight.code)) ||
         (isLockedDarkEnv &&
           (activeLight.code === "window_golden_rim" || activeLight.code === "front_luminous_wet"));
@@ -5706,7 +6190,8 @@ export function generateScenePrompts(
           OTHER_ACTION_TEMPLATES[sceneId].car_light_mode === "dashboard_glow_midnight" ||
           OTHER_ACTION_TEMPLATES[sceneId].matsuri_light_mode === "yatai_chochin_amber" ||
           OTHER_ACTION_TEMPLATES[sceneId].matsuri_light_mode === "shrine_torii_moonlight" ||
-          OTHER_ACTION_TEMPLATES[sceneId].matsuri_light_mode === "sparkler_close_glow");
+          OTHER_ACTION_TEMPLATES[sceneId].matsuri_light_mode === "sparkler_close_glow" ||
+          OTHER_ACTION_TEMPLATES[sceneId].beach_light_mode === "moonlit_bonfire_cove");
       let resolvedCw = activeLight.inline_counterweight || "";
       if (isNonDaylightScene && resolvedCw) {
         resolvedCw = resolvedCw
@@ -5896,6 +6381,7 @@ export function generateScenePrompts(
     "PLD18",
     "PS02",
   ]);
+  const iphoneMode: IphoneWallpaperMode = cfg.iphone_wallpaper_mode ?? "off";
   results = results.map((item) => {
     const isExemptLayout =
       isKitchenActionScene ||
@@ -5908,10 +6394,33 @@ export function generateScenePrompts(
       isAftersexDripActionScene ||
       isOnsenActionScene ||
       isCarActionScene ||
-      isMatsuriActionScene;
-    const candidate = isExemptLayout
+      isMatsuriActionScene ||
+      isBeachActionScene;
+    let candidate = isExemptLayout
       ? item.prompt
       : distributePromptToCharacterCaptions(item.prompt, cfg);
+    let nextCanvas = item.canvas;
+    let nextSubTitle = item.subTitle;
+
+    if (iphoneMode === "canvas_only" || iphoneMode === "lockscreen") {
+      if (!isC5LowresPixelStyleActive(cfg)) {
+        nextCanvas = "📱 iPhone 全面屏 640x1408";
+      } else {
+        nextCanvas = "📱 iPhone 像素壁纸 320x704";
+      }
+      const wpBadge = iphoneMode === "lockscreen" ? "📱iPhone锁屏留白" : "📱iPhone画布";
+      if (!nextSubTitle.includes(wpBadge)) {
+        nextSubTitle = `${nextSubTitle} · [${wpBadge}]`;
+      }
+      if (iphoneMode === "lockscreen") {
+        candidate = applyIphoneLockscreenTransform(candidate, {
+          enableNegatives: negOn,
+          enableProse: cfg.enable_t5_prose,
+          skipCoordShift: sceneId === "MA0",
+        });
+      }
+    }
+
     const effectiveItemCap =
       multiBox490CapSet.has(sceneId) ||
       ((isHouseworkActionScene ||
@@ -5919,22 +6428,180 @@ export function generateScenePrompts(
         isCampingActionScene ||
         isOnsenActionScene ||
         isCarActionScene ||
-        isMatsuriActionScene) &&
+        isMatsuriActionScene ||
+        isBeachActionScene) &&
         candidate.startsWith("[Base Prompt]"))
         ? Math.min(maxPosBudget, 490)
         : isExemptLayout
           ? Math.min(maxPosBudget, 500)
           : maxPosBudget;
     if (measureEffectivePosTokens(candidate) <= effectiveItemCap) {
-      return { ...item, prompt: candidate };
+      return { ...item, subTitle: nextSubTitle, canvas: nextCanvas, prompt: candidate };
     }
     return {
       ...item,
+      subTitle: nextSubTitle,
+      canvas: nextCanvas,
       prompt: enforcePositiveTokenBudget(candidate, effectiveItemCap),
     };
   });
 
   return results;
+}
+
+const IPHONE_LOCKSCREEN_POS_TAGS =
+  "tall vertical composition, 1.2::negative space above::, 1.15::headroom::";
+const IPHONE_LOCKSCREEN_PROSE =
+  "framed for a vertical 9:19.5 lockscreen with generous open headroom in the upper third above the subject.";
+const IPHONE_LOCKSCREEN_NEG_TAGS =
+  "letterbox, pillarbox, black bars, white border, border, picture frame, cropped head, cut off head, status bar, clock, ui, phone screen";
+
+function shiftLockscreenY(rawY: number): number {
+  const clamped = Math.max(0.05, Math.min(0.95, rawY));
+  return Math.min(0.86, Number((0.22 + clamped * 0.78).toFixed(2)));
+}
+
+export function applyIphoneLockscreenTransform(
+  rawPrompt: string,
+  options: { enableNegatives: boolean; enableProse: boolean; skipCoordShift?: boolean }
+): string {
+  const trimmed = rawPrompt.trim();
+  if (!trimmed) return rawPrompt;
+
+  // Idempotency guard if already transformed
+  if (/negative space above/i.test(trimmed)) {
+    return rawPrompt;
+  }
+
+  const stripHorizontalConflicts = (s: string): string =>
+    s
+      .replace(/(?:,\s*)?(?:\d+(?:\.\d+)?::)?\b(?:landscape|widescreen|horizontal|panoramic)\b(?:::)?/gi, "")
+      .replace(/,\s*,+/g, ", ")
+      .replace(/^[ ,]+|[ ,]+$/g, "");
+
+  const injectLockscreenIntoPosBody = (posPartRaw: string): string => {
+    const posPart = stripHorizontalConflicts(posPartRaw);
+    if (!posPart) {
+      return options.enableProse
+        ? `${IPHONE_LOCKSCREEN_POS_TAGS}, ${IPHONE_LOCKSCREEN_PROSE}`
+        : IPHONE_LOCKSCREEN_POS_TAGS;
+    }
+    const segs = splitTopLevelCommaSegments(posPart);
+    const proseIdx = findTrailingProseIndex(segs);
+    if (proseIdx > 0) {
+      const before = segs.slice(0, proseIdx).join(", ");
+      let after = segs.slice(proseIdx).join(", ");
+      if (options.enableProse) {
+        after = `${after.replace(/\.+\s*$/, "")}, ${IPHONE_LOCKSCREEN_PROSE}`;
+      }
+      return `${before}, ${IPHONE_LOCKSCREEN_POS_TAGS}, ${after}`;
+    }
+    return options.enableProse
+      ? `${posPart.replace(/\.+\s*$/, "")}, ${IPHONE_LOCKSCREEN_POS_TAGS}, ${IPHONE_LOCKSCREEN_PROSE}`
+      : `${posPart}, ${IPHONE_LOCKSCREEN_POS_TAGS}`;
+  };
+
+  if (trimmed.startsWith("[Base Prompt]")) {
+    const sections = trimmed
+      .split(/\n+(?=\[(?:Base Prompt|Character\s*\d+))/i)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const charHeaderIndices: number[] = [];
+    let anyExplicitCoord = false;
+
+    for (let i = 0; i < sections.length; i++) {
+      const nl = sections[i].indexOf("\n");
+      const hdr = (nl === -1 ? sections[i] : sections[i].slice(0, nl)).trim();
+      if (/^\[Character\s*\d+/i.test(hdr)) {
+        charHeaderIndices.push(i);
+        if (/\((?:[A-Ea-e][1-5]|[01](?:\.\d+)?\s*,\s*[01](?:\.\d+)?)\)/.test(hdr)) {
+          anyExplicitCoord = true;
+        }
+      }
+    }
+
+    const updated = sections.map((sec, idx) => {
+      if (idx === 0 && sec.startsWith("[Base Prompt]")) {
+        const nl = sec.indexOf("\n");
+        const body = nl === -1 ? "" : sec.slice(nl + 1);
+        const negBlocks: string[] = [];
+        let posPart = body
+          .replace(/(?:,\s*)?(-(?:[1-9]\d*(?:\.\d+)?)::[\s\S]*?::)/g, (_m, block: string) => {
+            negBlocks.push(block.trim());
+            return "";
+          })
+          .replace(/^[ ,]+|[ ,]+$/g, "");
+        posPart = injectLockscreenIntoPosBody(posPart);
+
+        if (options.enableNegatives) {
+          const mainIdx = negBlocks.findIndex((b) => b.startsWith("-2::"));
+          if (mainIdx !== -1) {
+            const inner = negBlocks[mainIdx].slice(4, -2).trim();
+            negBlocks[mainIdx] = `-2::${inner ? `${inner}, ${IPHONE_LOCKSCREEN_NEG_TAGS}` : IPHONE_LOCKSCREEN_NEG_TAGS}::`;
+          } else {
+            negBlocks.unshift(`-2::${IPHONE_LOCKSCREEN_NEG_TAGS}::`);
+          }
+        }
+        return `[Base Prompt]\n${negBlocks.length > 0 ? `${posPart}, ${negBlocks.join(", ")}` : posPart}`;
+      }
+
+      if (!options.skipCoordShift && charHeaderIndices.includes(idx)) {
+        const nl = sec.indexOf("\n");
+        if (nl === -1) return sec;
+        const hdr = sec.slice(0, nl).trim();
+        const body = sec.slice(nl + 1);
+        const mChar =
+          /^\[Character\s*(\d+)(?:\s*\((?:([A-Ea-e][1-5])|([01](?:\.\d+)?)\s*,\s*([01](?:\.\d+)?))\))?\]\s*:?$/i.exec(
+            hdr
+          );
+        if (!mChar) return sec;
+        const charNum = mChar[1];
+        const gridKey = (mChar[2] || "").toUpperCase();
+        const fx = mChar[3] !== undefined ? parseFloat(mChar[3]) : undefined;
+        const fy = mChar[4] !== undefined ? parseFloat(mChar[4]) : undefined;
+
+        if (gridKey && gridKey in POSITION_GRID) {
+          const pt = POSITION_GRID[gridKey];
+          const ny = shiftLockscreenY(pt.y);
+          return `[Character ${charNum} (${pt.x.toFixed(2)}, ${ny.toFixed(2)})]\n${body}`;
+        }
+        if (fx !== undefined && fy !== undefined && Number.isFinite(fx) && Number.isFinite(fy)) {
+          const nx = Math.max(0, Math.min(1, Number(fx.toFixed(2))));
+          const ny = shiftLockscreenY(fy);
+          return `[Character ${charNum} (${nx.toFixed(2)}, ${ny.toFixed(2)})]\n${body}`;
+        }
+        // Solo un-coordinated [Character 1]: anchor cleanly at (0.50, 0.64) below iOS clock zone
+        if (!anyExplicitCoord && charHeaderIndices.length === 1) {
+          return `[Character ${charNum} (0.50, 0.64)]\n${body}`;
+        }
+      }
+      return sec;
+    });
+
+    return updated.join("\n\n");
+  }
+
+  // Single-box prompt path
+  const negBlocks: string[] = [];
+  let posOnly = trimmed
+    .replace(/(?:,\s*)?(-(?:[1-9]\d*(?:\.\d+)?)::[\s\S]*?::)/g, (_m, block: string) => {
+      negBlocks.push(block.trim());
+      return "";
+    })
+    .replace(/^[ ,]+|[ ,]+$/g, "");
+  posOnly = injectLockscreenIntoPosBody(posOnly);
+
+  if (options.enableNegatives) {
+    const mainIdx = negBlocks.findIndex((b) => b.startsWith("-2::"));
+    if (mainIdx !== -1) {
+      const inner = negBlocks[mainIdx].slice(4, -2).trim();
+      negBlocks[mainIdx] = `-2::${inner ? `${inner}, ${IPHONE_LOCKSCREEN_NEG_TAGS}` : IPHONE_LOCKSCREEN_NEG_TAGS}::`;
+    } else {
+      negBlocks.unshift(`-2::${IPHONE_LOCKSCREEN_NEG_TAGS}::`);
+    }
+  }
+
+  return negBlocks.length > 0 ? `${posOnly}, ${negBlocks.join(", ")}` : posOnly;
 }
 
 function compileHouseworkDuoScenePrompt(opts: {
@@ -6041,8 +6708,8 @@ function compileHouseworkDuoScenePrompt(opts: {
     const heroIsWhiteOrAyanami =
       /\bayanami\b|\blaffey\b|\bwhite hair\b|\bsilver hair\b/i.test(heroLower);
     const partnerIdentity = heroIsWhiteOrAyanami
-      ? "javelin (azur lane), short periwinkle hair, aqua eyes, slender, slim waist, small breasts"
-      : "ayanami (azur lane), long white hair, red eyes, slender, slim waist, small breasts";
+      ? "javelin (azur lane), short periwinkle hair, aqua eyes"
+      : "ayanami (azur lane), long white hair, red eyes";
     const c1ContrastGuard = heroIsWhiteOrAyanami
       ? "-2::periwinkle hair, aqua eyes, blue apron::"
       : "-2::white hair, red eyes, blue apron::";
@@ -6305,8 +6972,7 @@ function compileHouseworkDuoScenePrompt(opts: {
 
     const futaGlobalNeg = fitHouseworkNeg(
       joinTags(
-        "2boys, yaoi, otoko no ko, crossdressing, male chest, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 2girls",
-        charHasFlatChest ? "" : "flat chest",
+        "2boys, yaoi, otoko no ko, crossdressing, male chest, pectorals, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 2girls",
         withBalls ? "huge testicles, large testicles" : "testicles, balls, scrotum",
         chestNeg,
         duoAnatomyNeg,
@@ -6383,7 +7049,6 @@ function compileHouseworkDuoScenePrompt(opts: {
   const normalNeg = fitHouseworkNeg(
     joinTags(
       "2boys, yaoi, futanari, otoko no ko, multiple boys, 2girls",
-      charHasFlatChest ? "" : "flat chest",
       chestNeg,
       duoAnatomyNeg,
       footGuard,
@@ -6528,8 +7193,8 @@ function compileCampingDuoScenePrompt(opts: {
     const heroIsWhiteOrAyanami =
       /\bayanami\b|\blaffey\b|\bwhite hair\b|\bsilver hair\b/i.test(heroLower);
     const partnerIdentity = heroIsWhiteOrAyanami
-      ? "javelin (azur lane), short periwinkle hair, aqua eyes, slender, slim waist, small breasts"
-      : "ayanami (azur lane), long white hair, red eyes, slender, slim waist, small breasts";
+      ? "javelin (azur lane), short periwinkle hair, aqua eyes"
+      : "ayanami (azur lane), long white hair, red eyes";
     const c1ContrastGuard = heroIsWhiteOrAyanami
       ? "-2.5::periwinkle hair, aqua eyes, yellow dress::"
       : "-2.5::white hair, red eyes, yellow dress::";
@@ -6761,8 +7426,7 @@ function compileCampingDuoScenePrompt(opts: {
 
     const futaGlobalNeg = fitCampingNeg(
       joinTags(
-        "2boys, yaoi, otoko no ko, crossdressing, male chest, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 2girls",
-        charHasFlatChest ? "" : "flat chest",
+        "2boys, yaoi, otoko no ko, crossdressing, male chest, pectorals, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 2girls",
         withBalls ? "huge testicles, large testicles" : "testicles, balls, scrotum",
         chestNeg,
         campingUnderwearBan,
@@ -6838,7 +7502,6 @@ function compileCampingDuoScenePrompt(opts: {
   const normalNeg = fitCampingNeg(
     joinTags(
       "2boys, yaoi, futanari, otoko no ko, multiple boys, 2girls",
-      charHasFlatChest ? "" : "flat chest",
       chestNeg,
       campingUnderwearBan,
       campingLightNeg,
@@ -7023,8 +7686,8 @@ function compileOnsenDuoScenePrompt(opts: {
     const heroIsWhiteOrAyanami =
       /\bayanami\b|\blaffey\b|\bwhite hair\b|\bsilver hair\b/i.test(heroLower);
     const partnerIdentity = heroIsWhiteOrAyanami
-      ? "javelin (azur lane), short periwinkle hair, amber eyes, slender, slim waist, small breasts"
-      : "ayanami (azur lane), long white hair, red eyes, slender, slim waist, small breasts";
+      ? "javelin (azur lane), short periwinkle hair, amber eyes"
+      : "ayanami (azur lane), long white hair, red eyes";
     const c1ContrastGuard = heroIsWhiteOrAyanami
       ? useSceneOutfit
         ? "-2::periwinkle hair, amber eyes, pink yukata::"
@@ -7042,7 +7705,7 @@ function compileOnsenDuoScenePrompt(opts: {
 
     const c1Wardrobe = useSceneOutfit ? tpl.builtin_outfit : outfitTagsFromLeft;
     const c2Wardrobe = useSceneOutfit
-      ? "adult woman, sakura-pink floral cotton yukata, intact modest collar covering front chest, yellow obi sash, lower hem parted slightly, bare legs, blushing"
+      ? "sakura-pink floral cotton yukata, intact modest collar covering front chest, yellow obi sash, lower hem parted slightly, bare legs, blushing"
       : joinTags(outfitTagsFromLeft, "blushing");
 
     const xrayTags = wantAuxXray
@@ -7288,8 +7951,7 @@ function compileOnsenDuoScenePrompt(opts: {
 
     const futaGlobalNeg = fitOnsenNeg(
       joinTags(
-        "2boys, yaoi, otoko no ko, crossdressing, male chest, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 2girls",
-        charHasFlatChest ? "" : "flat chest",
+        "2boys, yaoi, otoko no ko, crossdressing, male chest, pectorals, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 2girls",
         withBalls ? "huge testicles, large testicles" : "testicles, balls, scrotum",
         mirrorGuard,
         chestNeg,
@@ -7369,7 +8031,6 @@ function compileOnsenDuoScenePrompt(opts: {
   const normalNeg = fitOnsenNeg(
     joinTags(
       "2boys, yaoi, futanari, otoko no ko, multiple boys, 2girls",
-      charHasFlatChest ? "" : "flat chest",
       mirrorGuard,
       chestNeg,
       onsenUndergarmentBan,
@@ -7510,8 +8171,8 @@ function compileCarInteriorScenePrompt(opts: {
     const heroIsWhiteOrAyanami =
       /\bayanami\b|\blaffey\b|\bwhite hair\b|\bsilver hair\b/i.test(heroLower);
     const partnerIdentity = heroIsWhiteOrAyanami
-      ? "javelin (azur lane), short periwinkle hair, amber eyes, slender, slim waist, small breasts"
-      : "ayanami (azur lane), long white hair, red eyes, slender, slim waist, small breasts";
+      ? "javelin (azur lane), short periwinkle hair, amber eyes"
+      : "ayanami (azur lane), long white hair, red eyes";
     const c1ContrastGuard = heroIsWhiteOrAyanami
       ? useSceneOutfit
         ? "-2::periwinkle hair, amber eyes, black blouse, crimson skirt::"
@@ -7773,9 +8434,8 @@ function compileCarInteriorScenePrompt(opts: {
     const futaGlobalNeg = fitCarNeg(
       joinTags(
         isYuriShowcase
-          ? "1boy, 2boys, yaoi, otoko no ko, crossdressing, male chest, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 3girls"
-          : "2boys, yaoi, otoko no ko, crossdressing, male chest, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 2girls",
-        charHasFlatChest ? "" : "flat chest",
+          ? "1boy, 2boys, yaoi, otoko no ko, crossdressing, male chest, pectorals, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 3girls"
+          : "2boys, yaoi, otoko no ko, crossdressing, male chest, pectorals, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 2girls",
         withBalls ? "huge testicles, large testicles" : "testicles, balls, scrotum",
         chestNeg,
         carLightNeg,
@@ -7813,8 +8473,8 @@ function compileCarInteriorScenePrompt(opts: {
       const heroIsWhiteOrAyanami =
         /\bayanami\b|\blaffey\b|\bwhite hair\b|\bsilver hair\b/i.test(heroLower);
       const partnerIdentity = heroIsWhiteOrAyanami
-        ? "javelin (azur lane), short periwinkle hair, amber eyes, slender, slim waist, small breasts"
-        : "ayanami (azur lane), long white hair, red eyes, slender, slim waist, small breasts";
+        ? "javelin (azur lane), short periwinkle hair, amber eyes"
+        : "ayanami (azur lane), long white hair, red eyes";
       const c2Wardrobe = useSceneOutfit
         ? tpl.car_c2_outfit_tags ||
           "black collared blouse covering front chest, crimson pleated miniskirt bunched at waist, sheer black thighhighs"
@@ -7874,7 +8534,6 @@ function compileCarInteriorScenePrompt(opts: {
   const normalNeg = fitCarNeg(
     joinTags(
       "2boys, yaoi, futanari, otoko no ko, multiple boys, 2girls",
-      charHasFlatChest ? "" : "flat chest",
       chestNeg,
       carLightNeg,
       carBarefootBan,
@@ -8011,8 +8670,8 @@ function compileMatsuriDuoScenePrompt(opts: {
     const heroIsWhiteOrAyanami =
       /\bayanami\b|\blaffey\b|\bwhite hair\b|\bsilver hair\b/i.test(heroLower);
     const partnerIdentity = heroIsWhiteOrAyanami
-      ? "javelin (azur lane), short periwinkle hair, amber eyes, slender, slim waist, small breasts"
-      : "ayanami (azur lane), long white hair, red eyes, slender, slim waist, small breasts";
+      ? "javelin (azur lane), short periwinkle hair, amber eyes"
+      : "ayanami (azur lane), long white hair, red eyes";
     const c1ContrastGuard = heroIsWhiteOrAyanami
       ? useSceneOutfit
         ? "-2::periwinkle hair, amber eyes, navy yukata::"
@@ -8268,9 +8927,8 @@ function compileMatsuriDuoScenePrompt(opts: {
     const futaGlobalNeg = fitMatsuriNeg(
       joinTags(
         isYuriShowcase
-          ? "1boy, 2boys, yaoi, otoko no ko, crossdressing, male chest, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 3girls"
-          : "2boys, yaoi, otoko no ko, crossdressing, male chest, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 2girls",
-        charHasFlatChest ? "" : "flat chest",
+          ? "1boy, 2boys, yaoi, otoko no ko, crossdressing, male chest, pectorals, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 3girls"
+          : "2boys, yaoi, otoko no ko, crossdressing, male chest, pectorals, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 2girls",
         withBalls ? "huge testicles, large testicles" : "testicles, balls, scrotum",
         chestNeg,
         matsuriUndergarmentBan,
@@ -8309,8 +8967,8 @@ function compileMatsuriDuoScenePrompt(opts: {
       const heroIsWhiteOrAyanami =
         /\bayanami\b|\blaffey\b|\bwhite hair\b|\bsilver hair\b/i.test(heroLower);
       const partnerIdentity = heroIsWhiteOrAyanami
-        ? "javelin (azur lane), short periwinkle hair, amber eyes, slender, slim waist, small breasts"
-        : "ayanami (azur lane), long white hair, red eyes, slender, slim waist, small breasts";
+        ? "javelin (azur lane), short periwinkle hair, amber eyes"
+        : "ayanami (azur lane), long white hair, red eyes";
       const c2Wardrobe = useSceneOutfit
         ? tpl.matsuri_c2_outfit_tags ||
           "navy-blue 1.6::yukata::, collar closed, yellow obi, 1.55::kitsune mask::"
@@ -8370,7 +9028,6 @@ function compileMatsuriDuoScenePrompt(opts: {
   const normalNeg = fitMatsuriNeg(
     joinTags(
       "2boys, yaoi, futanari, otoko no ko, multiple boys, 2girls",
-      charHasFlatChest ? "" : "flat chest",
       chestNeg,
       matsuriUndergarmentBan,
       matsuriLightNeg,
@@ -8403,6 +9060,408 @@ function compileMatsuriDuoScenePrompt(opts: {
     tpl.matsuri_partner_tags || "",
     exprUsed,
     tpl.female_tags,
+    femaleProseClean,
+    wrapTailNeg(m, normalNeg, negOn)
+  );
+  return {
+    subTitle: `【${tpl.id} · ${tpl.title} · ${catBadge}${lightBadge}${condomBadge}${xrayBadge}】`,
+    canvas: tpl.canvas,
+    prompt: pNormal,
+  };
+}
+
+function compileBeachDuoScenePrompt(opts: {
+  tpl: (typeof OTHER_ACTION_TEMPLATES)[string];
+  cfg: CharacterConfig;
+  m: Record<string, string>;
+  headUsed: string;
+  charCoreUsed: string;
+  genderMode: CharacterGenderMode;
+  genderBadge: string;
+  useSceneOutfit: boolean;
+  javelinBeachPrefix: string;
+  outfitTagsFromLeft: string;
+  transBg: boolean;
+  transNeg: string;
+  sfSceneLightTags: string;
+  isExplicitDedicatedLight?: boolean;
+  beachVenueNeg: string;
+  beachUniformBan: string;
+  beachLightNeg: string;
+  beachBarefootBan: string;
+  footGuard: string;
+  landscapeGuard: string;
+  baseTailNeg: string;
+  negOn: boolean;
+}): ScenePromptItem {
+  const {
+    tpl,
+    cfg,
+    m,
+    headUsed,
+    charCoreUsed,
+    genderMode,
+    genderBadge,
+    useSceneOutfit,
+    javelinBeachPrefix,
+    outfitTagsFromLeft,
+    transBg,
+    transNeg,
+    sfSceneLightTags,
+    isExplicitDedicatedLight,
+    beachVenueNeg,
+    beachUniformBan,
+    beachLightNeg,
+    beachBarefootBan,
+    footGuard,
+    landscapeGuard,
+    baseTailNeg,
+    negOn,
+  } = opts;
+
+  const wantAuxXray = Boolean(cfg.enable_uterus_xray);
+  const condomOn = Boolean(cfg.enable_condom);
+  const chestNeg =
+    tpl.chest_covered && useSceneOutfit
+      ? tpl.allow_sideboob
+        ? "nipples, areolae"
+        : "nipples, areolae, bare breasts"
+      : "";
+  const isOralScene = /\bfellatio\b|\boral\b/i.test(
+    `${tpl.female_tags} ${tpl.beach_expr_tags || ""}`
+  );
+
+  const envAndProps = transBg
+    ? joinTags(
+        "2.0::transparent background::, has alpha, alpha transparency, no background",
+        tpl.core_prop_tags || ""
+      )
+    : joinTags(tpl.env_tags, sfSceneLightTags, tpl.core_prop_tags || "");
+
+  let duoProse = genderMode === "femboy" ? tpl.femboy_prose : tpl.female_prose;
+  if (!useSceneOutfit && tpl.prose_outfit_phrase) {
+    for (const cl of tpl.prose_outfit_phrase.split("|").filter(Boolean)) {
+      if (duoProse.includes(cl)) {
+        const charWear = cfg.enable_outfit
+          ? m.front_shirt_prose
+            ? m.front_shirt_prose.trim()
+            : ""
+          : "completely nude";
+        duoProse = charWear
+          ? duoProse.replace(cl, charWear)
+          : duoProse.replace(
+              new RegExp(`\\s*${cl.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&")}\\s*`, "g"),
+              " "
+            );
+      }
+    }
+    duoProse = duoProse.replace(/\s{2,}/g, " ");
+  }
+
+  const lightBadge = transBg
+    ? " · [🏁透明底]"
+    : isExplicitDedicatedLight
+      ? ""
+      : ` · [${tpl.light_badge}]`;
+  const condomBadge = condomOn ? " · [🛡️安全套]" : "";
+  const xrayBadge = wantAuxXray ? " · [🔬内部透视]" : "";
+  const catBadge = tpl.beach_camera_mode === "pov" ? "🏖️海滩野餐POV" : "🏖️海滩野餐第三人称";
+
+  const duoAnatomyNeg =
+    "bald, shaved head, extra hands, 3 hands, extra fingers, bad hands, mutated hands, extra arms, extra legs, fused bodies, gaping, censor, mosaic censoring, bar censor";
+
+  const fitBeachNeg = (rawNeg: string): string => {
+    const dedup = deduplicateCommaTags(rawNeg);
+    if (encodeT5Len(dedup) <= 400) return dedup;
+    const parts = dedup
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    while (parts.length > 20 && encodeT5Len(parts.join(", ")) > 400) {
+      parts.pop();
+    }
+    return parts.join(", ");
+  };
+
+  // --------------------------------------------------------------------------
+  // MODE 1: Crossdressing Femboy x Male Partner (Multi-Box 2boys across BCH01, 02, 04-11)
+  // --------------------------------------------------------------------------
+  if (genderMode === "femboy") {
+    const femboyCharCore = splitTopLevelCommaSegments(charCoreUsed)
+      .map((tok) => {
+        const bare = stripWeightPrefix(tok);
+        if (bare === "short female") return "1.25::short male::";
+        if (
+          bare === "small breasts" ||
+          bare === "medium breasts" ||
+          bare === "large breasts" ||
+          bare === "huge breasts" ||
+          bare === "flat chest" ||
+          bare === "breasts" ||
+          bare === "female" ||
+          bare === "1girl"
+        ) {
+          return "";
+        }
+        return tok;
+      })
+      .filter(Boolean)
+      .join(", ");
+
+    const femboyWardrobe = useSceneOutfit
+      ? joinTags(javelinBeachPrefix, tpl.femboy_outfit || tpl.builtin_outfit)
+      : outfitTagsFromLeft;
+    const femboyChestTags =
+      tpl.chest_covered && useSceneOutfit
+        ? "1.55::flat chest::, 1.4::flat male chest::, hairless torso"
+        : "1.55::flat chest::, 1.4::flat male chest::, tiny pink nipples, hairless torso";
+
+    const femboyPartnerRaw =
+      tpl.beach_femboy_partner_tags || tpl.beach_partner_tags || "faceless male";
+    const femboyPartner = femboyPronounClean(
+      femboyPartnerRaw
+        .replace(/\bbare breasts\b/gi, "flat chest")
+        .replace(/\bon breasts\b/gi, "on flat chest")
+    );
+
+    const condomBase = condomOn ? "1.4::condom::, 1.35::cum in condom::" : "";
+    const condomPartner = condomOn ? "1.35::condom on penis::" : "";
+    const xrayTags = wantAuxXray
+      ? "1.45::x-ray::, 1.4::cross-section::, 1.5::intestines::, 1.5::cum in ass::, internal cumshot"
+      : "";
+    const xrayNeg = wantAuxXray
+      ? "fetus, baby, embryo, skeleton, bones, skull, ribcage, medical diagram, gore, uterus, cervix, womb"
+      : "x-ray, cross-section, cutaway, uterus";
+
+    const femboyGlobalNeg = fitBeachNeg(
+      joinTags(
+        "1girl, 2girls, female, girl, hetero, breasts, small breasts, medium breasts, large breasts, cleavage, pussy, vulva, labia, vaginal, uterus, cervix, futanari, twins, identical hair, 3boys, multiple boys, muscular male, bara, facial hair, huge penis, large penis",
+        chestNeg,
+        beachUniformBan,
+        beachVenueNeg,
+        beachLightNeg,
+        beachBarefootBan,
+        duoAnatomyNeg,
+        footGuard,
+        tpl.extra_neg || "",
+        xrayNeg,
+        landscapeGuard,
+        transNeg,
+        baseTailNeg
+      )
+    );
+
+    const exprUsed = exprIf(cfg, femboyPronounClean(tpl.beach_expr_tags || ""), "", tpl.id);
+    const femboyProseClean = cfg.enable_t5_prose
+      ? `${duoProse}${transBg ? " Isolated on a transparent background." : ""}`
+      : "";
+    const femboyAction = useSceneOutfit
+      ? tpl.femboy_tags
+      : tpl.femboy_tags
+          .replace(/\s+from(?:\s+taut)?(?:\s+blue)?\s+bikini\b/gi, "")
+          .replace(/,\s*,+/g, ", ");
+
+    const baseLine = joinTags(
+      headUsed,
+      "2boys, 1.55::yaoi::",
+      "rating:explicit, nsfw, uncensored",
+      condomBase,
+      xrayTags,
+      envAndProps,
+      tpl.framing_tags,
+      femboyAction,
+      femboyProseClean,
+      wrapTailNeg(m, femboyGlobalNeg, negOn)
+    );
+
+    const c1Role = isOralScene ? "source#fellatio" : "target#anal";
+    const c2Role = isOralScene ? "target#fellatio" : "source#anal";
+
+    const char1Line = joinTags(
+      "1.45::1boy::, 1.55::otoko no ko::, 1.45::crossdressing::",
+      femboyCharCore,
+      femboyChestTags,
+      femboyWardrobe,
+      exprUsed,
+      c1Role,
+      negOn ? "-2.5::breasts, pussy, female::" : ""
+    );
+
+    const char2Line = joinTags(
+      /\b1boy\b/i.test(femboyPartner)
+        ? femboyPartner
+        : /\bfaceless male\b/i.test(femboyPartner)
+          ? `1boy, ${femboyPartner}`
+          : `1boy, faceless male, ${femboyPartner}`,
+      "penis",
+      condomPartner,
+      c2Role,
+      negOn ? "-2.5::otoko no ko, crossdressing, feminine::" : ""
+    );
+
+    return {
+      subTitle: `【${tpl.id} · ${tpl.title} · ${catBadge}${lightBadge}${genderBadge}${condomBadge}${xrayBadge}】`,
+      canvas: tpl.canvas,
+      prompt: `[Base Prompt]\n${baseLine}\n\n[Character 1 (B3)]\n${char1Line}\n\n[Character 2 (D3)]\n${char2Line}`,
+    };
+  }
+
+  // --------------------------------------------------------------------------
+  // MODE 2: Futanari Multi-Box (futa_no_balls / futa_with_balls across BCH01, 02, 04-11)
+  // --------------------------------------------------------------------------
+  if (genderMode === "futa_no_balls" || genderMode === "futa_with_balls") {
+    const withBalls = genderMode === "futa_with_balls";
+    const futaMorph = withBalls
+      ? "1.6::futanari::, 1.45::futa with balls::, 1.45::small penis::, 1.4::erect penis::, 1.3::small testicles::, testicles"
+      : "1.6::futanari::, 1.5::futa without balls::, 1.45::small penis::, 1.4::erect penis::";
+
+    const rawFutaAction = splitTopLevelCommaSegments(tpl.futa_tags)
+      .filter((tok) => {
+        const bare = stripWeightPrefix(tok);
+        return (
+          Boolean(bare) &&
+          bare !== "small penis" &&
+          bare !== "small testicles" &&
+          bare !== "testicles" &&
+          bare !== "balls" &&
+          bare !== "labia" &&
+          bare !== "spread pussy"
+        );
+      })
+      .join(", ");
+    const futaAction = useSceneOutfit
+      ? rawFutaAction
+      : rawFutaAction
+          .replace(/\s+from(?:\s+taut)?(?:\s+blue)?\s+bikini\b/gi, "")
+          .replace(/,\s*,+/g, ", ");
+
+    const futaWardrobe = useSceneOutfit
+      ? joinTags(javelinBeachPrefix, tpl.builtin_outfit)
+      : outfitTagsFromLeft;
+    const condomBase = condomOn ? "1.4::condom::, 1.35::cum in condom::" : "";
+    const condomPartner = condomOn ? "1.35::condom on penis::" : "";
+    const xrayTags = wantAuxXray
+      ? "1.45::x-ray::, 1.4::cross-section::, 1.45::uterus::, cervix, 1.45::cum in uterus::"
+      : "";
+    const xrayNeg = wantAuxXray
+      ? "fetus, baby, embryo, skeleton, bones, medical diagram, gore"
+      : "x-ray, cross-section, cutaway, uterus";
+
+    const futaGlobalNeg = fitBeachNeg(
+      joinTags(
+        "2boys, yaoi, otoko no ko, crossdressing, male chest, pectorals, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 2girls",
+        withBalls ? "huge testicles, large testicles" : "testicles, balls, scrotum",
+        chestNeg,
+        beachUniformBan,
+        beachVenueNeg,
+        beachLightNeg,
+        beachBarefootBan,
+        duoAnatomyNeg,
+        footGuard,
+        tpl.extra_neg || "",
+        xrayNeg,
+        landscapeGuard,
+        transNeg,
+        baseTailNeg
+      )
+    );
+
+    const exprUsed = exprIf(cfg, tpl.beach_expr_tags || "", "", tpl.id);
+    const futaProseClean = cfg.enable_t5_prose
+      ? `${duoProse}${transBg ? " Isolated on a transparent background." : ""}`
+      : "";
+
+    const baseLine = joinTags(
+      headUsed,
+      "1girl, 1boy, hetero, 1.55::futanari::",
+      "rating:explicit, nsfw, uncensored",
+      condomBase,
+      xrayTags,
+      envAndProps,
+      tpl.framing_tags,
+      futaAction,
+      futaProseClean,
+      wrapTailNeg(m, futaGlobalNeg, negOn)
+    );
+
+    const futaPartner = tpl.beach_partner_tags || "faceless male";
+    const c1Role = isOralScene ? "source#fellatio" : "target#vaginal";
+    const c2Role = isOralScene ? "target#fellatio" : "source#vaginal";
+
+    const char1Line = joinTags("1girl", charCoreUsed, futaMorph, futaWardrobe, exprUsed, c1Role);
+    const char2Line = joinTags(
+      /\bfaceless male\b/i.test(futaPartner) ? "1boy" : "1boy, faceless male",
+      futaPartner,
+      "penis",
+      condomPartner,
+      c2Role,
+      negOn ? "-2.5::futanari, breasts, feminine::" : ""
+    );
+
+    return {
+      subTitle: `【${tpl.id} · ${tpl.title} · ${catBadge}${lightBadge}${genderBadge}${condomBadge}${xrayBadge}】`,
+      canvas: tpl.canvas,
+      prompt: `[Base Prompt]\n${baseLine}\n\n[Character 1 (B3)]\n${char1Line}\n\n[Character 2 (D3)]\n${char2Line}`,
+    };
+  }
+
+  // --------------------------------------------------------------------------
+  // MODE 3: Normal Female x Male Partner (Single-Box on BCH01, 02, 04-11)
+  // --------------------------------------------------------------------------
+  const femaleWardrobe = useSceneOutfit
+    ? joinTags(javelinBeachPrefix, tpl.builtin_outfit)
+    : outfitTagsFromLeft;
+  const condomTags = condomOn
+    ? "1.4::condom::, 1.35::condom on penis::, 1.35::cum in condom::"
+    : "";
+  const xrayTags = wantAuxXray
+    ? "1.45::x-ray::, 1.4::cross-section::, 1.45::uterus::, cervix, 1.45::cum in uterus::"
+    : "";
+  const xrayNeg = wantAuxXray
+    ? "fetus, baby, embryo, skeleton, bones, medical diagram, gore"
+    : "x-ray, cross-section, cutaway, uterus";
+
+  const normalNeg = fitBeachNeg(
+    joinTags(
+      "2boys, yaoi, futanari, otoko no ko, multiple boys, 2girls",
+      chestNeg,
+      beachUniformBan,
+      beachVenueNeg,
+      beachLightNeg,
+      beachBarefootBan,
+      duoAnatomyNeg,
+      footGuard,
+      tpl.extra_neg || "",
+      xrayNeg,
+      landscapeGuard,
+      transNeg,
+      baseTailNeg
+    )
+  );
+
+  const exprUsed = exprIf(cfg, tpl.beach_expr_tags || "", "", tpl.id);
+  const femaleProseClean = cfg.enable_t5_prose
+    ? `${duoProse}${transBg ? " Isolated on a transparent background." : ""}`
+    : "";
+  const femaleAction = useSceneOutfit
+    ? tpl.female_tags
+    : tpl.female_tags
+        .replace(/\s+from(?:\s+taut)?(?:\s+blue)?\s+bikini\b/gi, "")
+        .replace(/,\s*,+/g, ", ");
+
+  const pNormal = joinTags(
+    headUsed,
+    "1girl, 1boy, hetero, faceless male",
+    "rating:explicit, nsfw, uncensored",
+    condomTags,
+    xrayTags,
+    charCoreUsed,
+    femaleWardrobe,
+    envAndProps,
+    tpl.framing_tags,
+    tpl.beach_partner_tags || "",
+    exprUsed,
+    femaleAction,
     femaleProseClean,
     wrapTailNeg(m, normalNeg, negOn)
   );
@@ -8662,8 +9721,7 @@ function compilePhotoSubstituteScenePrompt(opts: {
       const futaWardrobe = useSceneOutfit ? tpl.builtin_outfit : outfitTagsFromLeft;
       const futaNeg = fitPhotoSubNeg(
         joinTags(
-          "2boys, yaoi, otoko no ko, crossdressing, male chest, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis",
-          charHasFlatChest ? "" : "flat chest",
+          "2boys, yaoi, otoko no ko, crossdressing, male chest, pectorals, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis",
           withBalls ? "huge testicles, large testicles" : "testicles, balls, scrotum",
           PHOTO_SUBSTITUTE_GUARD_UC,
           chestNeg,
@@ -8709,7 +9767,6 @@ function compilePhotoSubstituteScenePrompt(opts: {
     const normalMultiNeg = fitPhotoSubNeg(
       joinTags(
         "2boys, yaoi, futanari, otoko no ko, multiple boys",
-        charHasFlatChest ? "" : "flat chest",
         PHOTO_SUBSTITUTE_GUARD_UC,
         chestNeg,
         handAndLegNeg,
@@ -8842,8 +9899,7 @@ function compilePhotoSubstituteScenePrompt(opts: {
     const futaWardrobe = useSceneOutfit ? tpl.builtin_outfit : outfitTagsFromLeft;
     const futaNeg = fitPhotoSubNeg(
       joinTags(
-        "2boys, yaoi, otoko no ko, crossdressing, male chest, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis",
-        charHasFlatChest ? "" : "flat chest",
+        "2boys, yaoi, otoko no ko, crossdressing, male chest, pectorals, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis",
         withBalls ? "huge testicles, large testicles" : "testicles, balls, scrotum",
         PHOTO_SUBSTITUTE_GUARD_UC,
         chestNeg,
@@ -8887,7 +9943,6 @@ function compilePhotoSubstituteScenePrompt(opts: {
   const normalNeg = fitPhotoSubNeg(
     joinTags(
       "2boys, yaoi, futanari, otoko no ko, multiple boys",
-      charHasFlatChest ? "" : "flat chest",
       normalPostSexPenisBan,
       PHOTO_SUBSTITUTE_GUARD_UC,
       chestNeg,
@@ -9185,7 +10240,7 @@ function compileKitchenDuoScenePrompt(opts: {
 
     const yuriGlobalNeg = fitKitchenNeg(
       joinTags(
-        "1boy, male, 2boys, yaoi, otoko no ko, flat chest, male chest, 1girl, 3girls, twins, identical hair, double penis, two penises, huge penis, large penis, hyper penis",
+        "1boy, male, 2boys, yaoi, otoko no ko, male chest, pectorals, 1girl, 3girls, twins, identical hair, double penis, two penises, huge penis, large penis, hyper penis",
         withBalls ? "huge testicles, large testicles" : "testicles, balls, scrotum",
         duoAnatomyNeg,
         kitchenFootGuard,
@@ -9308,8 +10363,7 @@ function compileKitchenDuoScenePrompt(opts: {
 
     const futaNeg = fitKitchenNeg(
       joinTags(
-        "2boys, yaoi, otoko no ko, crossdressing, male chest, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 2girls",
-        charHasFlatChest ? "" : "flat chest",
+        "2boys, yaoi, otoko no ko, crossdressing, male chest, pectorals, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 2girls",
         withBalls ? "huge testicles, large testicles" : "testicles, balls, scrotum",
         duoAnatomyNeg,
         kitchenFootGuard,
@@ -9385,7 +10439,6 @@ function compileKitchenDuoScenePrompt(opts: {
   const normalNeg = fitKitchenNeg(
     joinTags(
       "2boys, yaoi, futanari, otoko no ko, multiple boys, 2girls",
-      charHasFlatChest ? "" : "flat chest",
       duoAnatomyNeg,
       kitchenFootGuard,
       kitchenBareFootSockBan,
@@ -9656,8 +10709,7 @@ function compileSpecimenDuoScenePrompt(opts: {
 
     const futaNeg = fitSpecimenNeg(
       joinTags(
-        "2boys, yaoi, otoko no ko, crossdressing, male chest, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 2girls",
-        charHasFlatChest ? "" : "flat chest",
+        "2boys, yaoi, otoko no ko, crossdressing, male chest, pectorals, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 2girls",
         withBalls ? "huge testicles, large testicles" : "testicles, balls, scrotum",
         duoAnatomyNeg,
         specimenOutfitGuard,
@@ -9714,7 +10766,6 @@ function compileSpecimenDuoScenePrompt(opts: {
   const normalNeg = fitSpecimenNeg(
     joinTags(
       "2boys, yaoi, futanari, otoko no ko, multiple boys, 2girls",
-      charHasFlatChest ? "" : "flat chest",
       duoAnatomyNeg,
       specimenOutfitGuard,
       footGuard,
@@ -9984,8 +11035,8 @@ function compilePoolDuoScenePrompt(opts: {
   if (isYuriShowcase) {
     const heroIsAyanami = /\bayanami\b/i.test(m.char_id);
     const partnerCore = heroIsAyanami
-      ? "hood (azur lane), long blonde hair, blue eyes, slender, slim waist, medium breasts"
-      : "ayanami (azur lane), long white hair, red eyes, slender, slim waist, small breasts";
+      ? "hood (azur lane), long blonde hair, blue eyes"
+      : "ayanami (azur lane), long white hair, red eyes";
     const c1HairGuard = heroIsAyanami ? "-2::blonde hair, blue eyes::" : "-2::white hair, red eyes::";
     const exprUsed = exprIf(cfg, duo.expr_tags, "", tpl.id);
 
@@ -10012,7 +11063,6 @@ function compilePoolDuoScenePrompt(opts: {
       const yuriNormalNeg = fitPoolNeg(
         joinTags(
           "1boy, 2boys, male, penis, hetero, futanari, twins, identical hair, 3girls",
-          charHasFlatChest ? "" : "flat chest",
           duoAnatomyNeg,
           poolLightNeg,
           poolSwimExtraNeg,
@@ -10063,7 +11113,7 @@ function compilePoolDuoScenePrompt(opts: {
     const condomTop = condomOn ? "1.35::condom on penis::" : "";
     const yuriFutaNeg = fitPoolNeg(
       joinTags(
-        "1boy, 2boys, male, yaoi, otoko no ko, flat chest, male chest, 1girl, 3girls, twins, identical hair, double penis, two penises, huge penis, large penis, hyper penis",
+        "1boy, 2boys, male, yaoi, otoko no ko, male chest, pectorals, 1girl, 3girls, twins, identical hair, double penis, two penises, huge penis, large penis, hyper penis",
         withBalls ? "huge testicles, large testicles" : "testicles, balls, scrotum",
         duoAnatomyNeg,
         poolLightNeg,
@@ -10165,8 +11215,7 @@ function compilePoolDuoScenePrompt(opts: {
 
     const futaNeg = fitPoolNeg(
       joinTags(
-        "2boys, yaoi, otoko no ko, crossdressing, male chest, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 2girls",
-        charHasFlatChest ? "" : "flat chest",
+        "2boys, yaoi, otoko no ko, crossdressing, male chest, pectorals, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 2girls",
         withBalls ? "huge testicles, large testicles" : "testicles, balls, scrotum",
         duoAnatomyNeg,
         poolLightNeg,
@@ -10235,7 +11284,6 @@ function compilePoolDuoScenePrompt(opts: {
   const normalNeg = fitPoolNeg(
     joinTags(
       "2boys, yaoi, futanari, otoko no ko, multiple boys, 2girls",
-      charHasFlatChest ? "" : "flat chest",
       duoAnatomyNeg,
       poolLightNeg,
       poolSwimExtraNeg,
@@ -10297,6 +11345,7 @@ function resolveUterusXraySpec(
     const ch = tpl.channel;
     const wombChannels = new Set([
       "vaginal",
+      "anal",
       "solo",
       "sixty_nine",
       "fingering",
@@ -10306,6 +11355,13 @@ function resolveUterusXraySpec(
       "tentacle",
     ]);
     if (!wombChannels.has(ch)) return null;
+
+    if (ch === "anal") {
+      return {
+        tags: "1.4::x-ray::, 1.4::cross-section::, 1.45::intestines::, 1.4::cum in ass::",
+        prose: "with a crisp abdominal x-ray cutaway showing deep anal penetration inside her intestines.",
+      };
+    }
 
     // 5-Mode Internal X-Ray Matrix for TN01-TN12 & BG01-BG20
     if (ch === "tentacle") {
@@ -11759,13 +12815,11 @@ function applyGenderModeTransform(
     const futaOversizeNeg = hasPartnerBoy
       ? ["hyper penis", "monster penis", "giant penis", "huge testicles"]
       : ANTI_OVERSIZE_ANATOMY_UC;
-    const posHasFlatChest = outTags.some((t) => stripWeightPrefix(t) === "flat chest");
     const futaAddNeg = [
       ...(hasPartnerBoy ? ["2boys"] : ["1boy", "male"]),
       "otoko no ko",
       "crossdressing",
       "yaoi",
-      ...(posHasFlatChest ? [] : ["flat chest"]),
       "male chest",
       "pectorals",
       ...(isMa7Derivative ? ["extra hands", "extra fingers"] : []),
@@ -12105,22 +13159,37 @@ function distributePromptToCharacterCaptions(rawPrompt: string, cfg: CharacterCo
   const char1Header = cfg.gender_mode === "femboy" ? "boy" : "girl";
   const hasVaginalAction =
     bareSet.has("vaginal") || bareSet.has("insertion") || bareSet.has("after vaginal");
+  const hasAnalAction =
+    bareSet.has("anal") || bareSet.has("anal penetration") || bareSet.has("after anal");
   const hasPenisService =
     bareSet.has("penis") ||
     bareSet.has("fellatio") ||
+    bareSet.has("deepthroat") ||
+    bareSet.has("licking penis") ||
     bareSet.has("paizuri") ||
     bareSet.has("footjob") ||
+    bareSet.has("armpit sex") ||
+    bareSet.has("penis behind knee") ||
+    bareSet.has("hairjob") ||
+    bareSet.has("penis on stomach") ||
     bareSet.has("handjob") ||
     bareSet.has("sumata") ||
     bareSet.has("assjob");
   const hasManualMaleHands =
-    bareSet.has("fingering") || bareSet.has("breast grab") || bareSet.has("clitoral stimulation");
+    bareSet.has("fingering") ||
+    bareSet.has("anal fingering") ||
+    bareSet.has("breast grab") ||
+    bareSet.has("clitoral stimulation");
 
-  // Bind native V4.5/V5 source#/target# interaction on 3rd-person vaginal scenes so the male partner
+  // Bind native V4.5/V5 source#/target# interaction on 3rd-person vaginal/anal scenes so the male partner
   // never vanishes into solo composition when Character 1 carries heavy body/identity weights.
   if (hasPartnerBoy && !isPov && hasVaginalAction && cfg.gender_mode !== "femboy") {
     if (!char1Tags.includes("target#vaginal")) {
       char1Tags.push("target#vaginal");
+    }
+  } else if (hasPartnerBoy && !isPov && hasAnalAction) {
+    if (!char1Tags.includes("target#anal")) {
+      char1Tags.push("target#anal");
     }
   }
   const char1Line = `${char1Header}, ${char1Tags.join(", ")}`;
@@ -12135,19 +13204,23 @@ function distributePromptToCharacterCaptions(rawPrompt: string, cfg: CharacterCo
   // In POV scenes, omit [Character 2] so the unseen camera-holder is not forced into frame.
   if (hasPartnerBoy && !isPov) {
     const malePoseHint =
-      bareSet.has("missionary") || bareSet.has("mating press") || bareSet.has("boy on top")
-        ? ", boy on top, male thighs"
-        : bareSet.has("cowgirl position") || bareSet.has("reverse cowgirl") || bareSet.has("sixty-nine")
-          ? ", lying on back, male thighs"
-          : bareSet.has("sex from behind") || bareSet.has("doggystyle") || bareSet.has("spooning")
-            ? ", from behind, male hips"
-            : "";
+      bareSet.has("partner standing at side") || bareSet.has("partner standing at knee height")
+        ? ", standing, male hips"
+        : bareSet.has("missionary") || bareSet.has("mating press") || bareSet.has("boy on top")
+          ? ", boy on top, male thighs"
+          : bareSet.has("cowgirl position") || bareSet.has("reverse cowgirl") || bareSet.has("sixty-nine")
+            ? ", lying on back, male thighs"
+            : bareSet.has("sex from behind") || bareSet.has("doggystyle") || bareSet.has("spooning")
+              ? ", from behind, male hips"
+              : "";
     let char2Line = `boy, faceless male, male torso${malePoseHint}`;
     if (hasVaginalAction) {
       char2Line =
         cfg.gender_mode === "femboy"
           ? `boy, faceless male, nude male, male torso${malePoseHint}, 1.25::penis::`
           : `boy, faceless male, nude male, male torso${malePoseHint}, 1.25::penis::, source#vaginal`;
+    } else if (hasAnalAction) {
+      char2Line = `boy, faceless male, nude male, male torso${malePoseHint}, 1.25::penis::, source#anal`;
     } else if (hasPenisService) {
       char2Line = `boy, faceless male, nude male, male torso${malePoseHint}, 1.25::penis::`;
     } else if (hasManualMaleHands) {

@@ -11,6 +11,7 @@ import {
   EXPRESSION_MOUTH_PRESETS,
   EXPRESSION_PRESETS,
   FREE_ACTION_STARTERS,
+  IPHONE_WALLPAPER_PIXEL_C5_SIZE,
   LEGWEAR_PRESETS,
   LIGHTING_PRESETS,
   MODEL_V4_5_FULL,
@@ -37,6 +38,7 @@ import {
 } from "../data/engineConstants";
 import { BUNDLED_VIBE_PACKS, cloneBundledVibeItems } from "../data/bundledVibes";
 import {
+  applyIphoneLockscreenTransform,
   buildStageProgressionQueue,
   describeExpressionShort,
   formatStageBadgeLabel,
@@ -66,6 +68,7 @@ import {
   type GalleryStageViewMode,
   type GeneratedConfigSnapshot,
   type GeneratedImageRecord,
+  type IphoneWallpaperMode,
   type NaiApiSettings,
   type NaiModelId,
   type NaiUcPresetMode,
@@ -96,6 +99,7 @@ import {
   McpBridgeClient,
   type McpBridgeStatus,
 } from "../services/mcpBridgeClient";
+import { NaiTagAutocompleteController } from "./tagAutocomplete";
 import {
   buildStoreZipBlob,
   clearDeletedPresets,
@@ -282,6 +286,7 @@ export class WorkbenchApp {
   private elLeftDeletePresetBtn: HTMLButtonElement | null = null;
   private elModelBtns = new Map<NaiModelId, HTMLButtonElement>();
   private elCanvasSelect!: HTMLSelectElement;
+  private elIphoneWallpaperBtn!: HTMLButtonElement;
   private elSeedInput!: HTMLInputElement;
   private elBatchSelect!: HTMLSelectElement;
   private elMcpPill!: HTMLButtonElement;
@@ -290,6 +295,7 @@ export class WorkbenchApp {
   private elHeroGenBtn!: HTMLButtonElement;
   private elStopGenBtn!: HTMLButtonElement;
   private mcpBridge!: McpBridgeClient;
+  private tagAutocomplete!: NaiTagAutocompleteController;
 
   private elColLeft!: HTMLElement;
   private elColCenter!: HTMLElement;
@@ -405,6 +411,10 @@ export class WorkbenchApp {
     this.galleryFolders = [];
     this.carouselMode = this.apiSettings.carousel_auto_mode || "follow_latest";
     this.showCustomOutfitExtra = Boolean(this.cfg.custom_outfit_tags.trim());
+    this.tagAutocomplete = new NaiTagAutocompleteController({
+      getToken: () => this.apiSettings.api_token || "",
+      getModel: () => this.apiSettings.model,
+    });
   }
 
   public async mount(): Promise<void> {
@@ -996,6 +1006,7 @@ export class WorkbenchApp {
     const canvasLabels: Record<string, string> = {
       "🔄 自动跟随本幕推荐画布": "🔄 画幅随动作",
       "📱 竖图 832x1216 (标准 Portrait)": "📱 竖 832×1216",
+      "📱 iPhone 全面屏 640x1408 (9:19.8 壁纸)": "📱 iPhone 640×1408",
       "🖥️ 横图 1216x832 (标准 Landscape)": "🖥️ 横 1216×832",
       "⬛ 方图 1024x1024 (标准 Square)": "⬛ 方 1024×1024",
     };
@@ -1008,6 +1019,19 @@ export class WorkbenchApp {
       this.apiSettings.canvas_preset = this.elCanvasSelect.value;
       saveApiSettings(this.apiSettings);
       this.updateQuotaPill();
+    });
+
+    this.elIphoneWallpaperBtn = this.el("button", "chip-btn topbar-iphone-chip");
+    this.elIphoneWallpaperBtn.addEventListener("click", (ev) => {
+      const cur = this.apiSettings.iphone_wallpaper_mode ?? "off";
+      const next: IphoneWallpaperMode = ev.shiftKey
+        ? "off"
+        : cur === "off"
+          ? "canvas_only"
+          : cur === "canvas_only"
+            ? "lockscreen"
+            : "off";
+      this.setIphoneWallpaperMode(next, true);
     });
 
     const seedBox = this.el("div", "seed-box");
@@ -1091,6 +1115,7 @@ export class WorkbenchApp {
     gCenter.append(
       modelSeg,
       this.elCanvasSelect,
+      this.elIphoneWallpaperBtn,
       this.elMobileStepsSelect,
       this.elMobileUpscaleBtn,
       seedBox,
@@ -1404,6 +1429,7 @@ export class WorkbenchApp {
       this.cfg.canon_neg_tags = b.canon_neg_tags || "";
       if (b.body_preset) this.cfg.body_preset = b.body_preset;
       if (b.bust_preset) this.cfg.bust_preset = b.bust_preset;
+      if (b.skin_preset) this.cfg.skin_preset = b.skin_preset;
       saveActiveConfig(this.cfg);
       this.populatePresetSelect();
       this.syncAllControls();
@@ -1462,13 +1488,17 @@ export class WorkbenchApp {
   private bindCfgText(
     label: string,
     key: keyof CharacterConfig,
-    placeholder = ""
+    placeholder = "",
+    enableTagSuggest = true
   ): HTMLElement {
     const row = this.el("div", "field-row");
     row.appendChild(this.el("label", "", label));
     const inp = this.el("input") as HTMLInputElement;
     inp.type = "text";
     inp.placeholder = placeholder;
+    if (enableTagSuggest) {
+      this.tagAutocomplete.attach(inp);
+    }
     inp.addEventListener("input", () => {
       (this.cfg[key] as unknown as string) = inp.value;
       this.onCfgChanged();
@@ -1579,8 +1609,8 @@ export class WorkbenchApp {
 
     const idGrid = this.el("div", "grid-2");
     idGrid.append(
-      this.bindCfgText("角色 Tag", "char_tag", "如 javelin (azur lane)"),
-      this.bindCfgText("英文名 (T5句主语)", "eng_name", "如 Javelin")
+      this.bindCfgText("角色 Tag", "char_tag", "如 javelin (azur lane)", true),
+      this.bindCfgText("英文名 (T5句主语)", "eng_name", "如 Javelin", false)
     );
     c1.body.append(
       idGrid,
@@ -1693,6 +1723,7 @@ export class WorkbenchApp {
     const customOutInp = this.el("input") as HTMLInputElement;
     customOutInp.type = "text";
     customOutInp.placeholder = "如 reverse bunnysuit, white collar, highleg...";
+    this.tagAutocomplete.attach(customOutInp);
     customOutInp.addEventListener("input", () => {
       this.cfg.custom_outfit_tags = customOutInp.value;
       this.onCfgChanged();
@@ -2081,6 +2112,7 @@ export class WorkbenchApp {
     extraUcInp.type = "text";
     extraUcInp.placeholder = "如 watermark, signature, extra digits...";
     extraUcInp.value = this.apiSettings.extra_uc;
+    this.tagAutocomplete.attach(extraUcInp);
     extraUcInp.addEventListener("input", () => {
       this.apiSettings.extra_uc = extraUcInp.value;
       saveApiSettings(this.apiSettings);
@@ -2620,6 +2652,7 @@ export class WorkbenchApp {
     posHead.appendChild(this.el("span", "", "✨ Positive Prompt (可直接手改并锁定生图)"));
     this.elPosTextarea = this.el("textarea") as HTMLTextAreaElement;
     this.elPosTextarea.spellcheck = false;
+    this.tagAutocomplete.attach(this.elPosTextarea);
     this.elPosTextarea.addEventListener("input", () => {
       this.isManualPromptEdited = true;
       this.elManualLockPill.style.display = "inline-flex";
@@ -2632,6 +2665,7 @@ export class WorkbenchApp {
     negHead.appendChild(this.el("span", "", "🛡️ Negative UC (场景附加负向词 · V4.5/V5独立通道)"));
     this.elNegTextarea = this.el("textarea") as HTMLTextAreaElement;
     this.elNegTextarea.spellcheck = false;
+    this.tagAutocomplete.attach(this.elNegTextarea);
     this.elNegTextarea.addEventListener("input", () => {
       this.isManualPromptEdited = true;
       this.elManualLockPill.style.display = "inline-flex";
@@ -3813,12 +3847,13 @@ export class WorkbenchApp {
     const isOns = this.activeSceneId.startsWith("ONS");
     const isCar = this.activeSceneId.startsWith("CAR");
     const isMts = this.activeSceneId.startsWith("MTS");
+    const isBch = this.activeSceneId.startsWith("BCH");
     const isCvDuo = this.activeSceneId === "CV04";
     const isKtSolo = this.activeSceneId.startsWith("KT") && !isKtd;
     const isPlSolo = this.activeSceneId.startsWith("PL") && !isPld;
-    const hasCondomChip = isKtd || isPld || isCvDuo || isHwd || isPs || isCp || isAfd || isOns || isCar || isMts;
+    const hasCondomChip = isKtd || isPld || isCvDuo || isHwd || isPs || isCp || isAfd || isOns || isCar || isMts || isBch;
     const supportsInternalXray =
-      isKtd || isPld || isKtSolo || isPlSolo || isCv || isBt || isHwd || isPs || isCp || isAfd || isOns || isCar || isMts;
+      isKtd || isPld || isKtSolo || isPlSolo || isCv || isBt || isHwd || isPs || isCp || isAfd || isOns || isCar || isMts || isBch;
     const isFemboy = (this.cfg.gender_mode ?? "normal") === "femboy";
     const xrayAllowed = supportsInternalXray || !isFemboy;
 
@@ -3844,7 +3879,7 @@ export class WorkbenchApp {
         "🛡️ 安全套"
       );
       btnCondom.title =
-        "开关双人厨房 (KTD01~KTD60) / 公共泳池 (PLD01~PLD22) / 双人采精 (CV04) / 家务干扰 (HWD01~HWD15) / 替身盖照 (PS01~PS04) / 露营野餐 (CP01~CP12) / 事后滑落 (AFD01~AFD15) / 温泉浴衣 (ONS01~ONS55) / 车内玩法 (CAR01~CAR25) / 夏日祭典 (MTS01~MTS15) 动作的安全套表现词条";
+        "开关双人厨房 (KTD01~KTD60) / 公共泳池 (PLD01~PLD22) / 双人采精 (CV04) / 家务干扰 (HWD01~HWD15) / 替身盖照 (PS01~PS04) / 露营野餐 (CP01~CP12) / 事后滑落 (AFD01~AFD15) / 温泉浴衣 (ONS01~ONS55) / 车内玩法 (CAR01~CAR25) / 夏日祭典 (MTS01~MTS15) / 海滩野餐 (BCH01~BCH23) 动作的安全套表现词条";
       btnCondom.addEventListener("click", () => {
         this.cfg.enable_condom = !this.cfg.enable_condom;
         this.onCfgChanged();
@@ -3881,7 +3916,11 @@ export class WorkbenchApp {
     });
 
     let btnSoloSpread: HTMLButtonElement | null = null;
-    if (otherTpl?.category === "22. 温泉单人" || Boolean(otherTpl?.solo_spread_spec)) {
+    if (
+      otherTpl?.category === "22. 温泉单人" ||
+      Boolean(otherTpl?.solo_spread_spec) ||
+      Boolean(otherTpl?.solo_spread_disabled_reason)
+    ) {
       const spreadEligible = Boolean(otherTpl?.solo_spread_spec);
       const curSpreadMode = spreadEligible ? resolveSoloSpreadMode(this.cfg) : "off";
       const spreadLabel =
@@ -3924,7 +3963,7 @@ export class WorkbenchApp {
     const searchInp = this.el("input") as HTMLInputElement;
     searchInp.type = "text";
     searchInp.placeholder =
-      "🔍 搜索 TN / BG / SF / KTD / KT / PLD / PL / CV / BT / HWD / PS / CP / AFD / ONS / CAR / MTS 编号或关键词...";
+      "🔍 搜索 TN / BG / SF / KTD / KT / PLD / PL / CV / BT / HWD / PS / CP / AFD / ONS / CAR / MTS / BCH 编号或关键词...";
     searchInp.value = this.otherSearchQuery;
     searchInp.addEventListener("input", () => {
       this.otherSearchQuery = searchInp.value.trim();
@@ -3980,6 +4019,7 @@ export class WorkbenchApp {
       "22. 温泉单人",
       "23. 车内玩法",
       "24. 夏日祭典",
+      "25. 海滩野餐",
     ];
     const extraCats = Array.from(new Set(allOther.map((c) => c.category))).filter(
       (c) => !baseCats.includes(c)
@@ -4591,6 +4631,7 @@ export class WorkbenchApp {
     const tagArea = this.el("textarea") as HTMLTextAreaElement;
     tagArea.placeholder =
       "例如: cowboy shot, sitting on chair, crossed legs, holding teacup, gentle smile, looking at viewer";
+    this.tagAutocomplete.attach(tagArea);
     tagArea.addEventListener("input", () => {
       this.cfg.free_action_tags = tagArea.value;
       this.isManualPromptEdited = false;
@@ -5249,6 +5290,39 @@ export class WorkbenchApp {
       b.classList.toggle("active", mId === m);
     }
     this.elCanvasSelect.value = this.apiSettings.canvas_preset;
+    const wpMode: IphoneWallpaperMode = this.apiSettings.iphone_wallpaper_mode ?? "off";
+    const isWpActive = wpMode === "canvas_only" || wpMode === "lockscreen";
+    this.elCanvasSelect.disabled = isWpActive;
+    this.elCanvasSelect.title = isWpActive
+      ? "当前已开启全局 iPhone 壁纸开关 (锁定 640×1408 · Opus 免费)，关闭右侧壁纸开关后恢复常规画幅选择"
+      : "画幅尺寸选择";
+    if (this.elIphoneWallpaperBtn) {
+      this.elIphoneWallpaperBtn.className =
+        wpMode === "off"
+          ? "chip-btn topbar-iphone-chip"
+          : wpMode === "canvas_only"
+            ? "chip-btn topbar-iphone-chip active mode-canvas"
+            : "chip-btn topbar-iphone-chip active mode-lockscreen";
+      const deskTxt =
+        wpMode === "off"
+          ? "📱 iPhone壁纸"
+          : wpMode === "canvas_only"
+            ? "📱 9:19.5画布"
+            : "📱 锁屏留白";
+      const mobTxt =
+        wpMode === "off"
+          ? "📱壁纸"
+          : wpMode === "canvas_only"
+            ? "📱9:19.5"
+            : "📱锁屏";
+      this.elIphoneWallpaperBtn.innerHTML = "";
+      this.elIphoneWallpaperBtn.append(
+        this.el("span", "gen-lbl-desk", deskTxt),
+        this.el("span", "gen-lbl-mob", mobTxt)
+      );
+      this.elIphoneWallpaperBtn.title =
+        "全局 iPhone 全面屏壁纸开关 (640×1408 · Opus 0点 · 2x超分 1280×2816)\n点击循环三档：关闭 ➔ 仅 9:19.5 画布 (不改构图) ➔ 9:19.5 锁屏留白构图 (顶部避让 iOS 时钟 + 重心下沉)\nShift+点击可一键归零关闭";
+    }
     this.elSeedInput.value = String(this.apiSettings.seed);
     this.elBatchSelect.value = String(this.apiSettings.batch_count || 1);
 
@@ -5640,6 +5714,28 @@ export class WorkbenchApp {
   // ===========================================================================
   // PROMPT COMPUTATION & LIVE TOKEN GUARD
   // ===========================================================================
+  private setIphoneWallpaperMode(next: IphoneWallpaperMode, announce = false): void {
+    const normalized: IphoneWallpaperMode =
+      next === "canvas_only" || next === "lockscreen" ? next : "off";
+    this.apiSettings.iphone_wallpaper_mode = normalized;
+    this.cfg.iphone_wallpaper_mode = normalized;
+    saveApiSettings(this.apiSettings);
+    this.syncApiControls();
+    this.refreshSceneAndPrompt();
+    this.updateQuotaPill();
+    if (announce) {
+      if (normalized === "off") {
+        this.setStatus("📱 已关闭全局 iPhone 壁纸模式，恢复原画幅与构图");
+      } else if (normalized === "canvas_only") {
+        this.setStatus("📱 已切换至【仅 iPhone 9:19.5 画布】(640×1408 · 不改提示词与重心 · Opus 0点)");
+      } else {
+        this.setStatus(
+          "📱🕒 已切换至【iPhone 9:19.5 锁屏留白构图】(640×1408 + 顶部避让 iOS 时钟留白 + 角色重心下沉)"
+        );
+      }
+    }
+  }
+
   private refreshSceneAndPrompt(): void {
     const activeVibes = this.getActiveVibeSlots();
     const safeLimit = computeSafePosTokenLimit({
@@ -5647,6 +5743,7 @@ export class WorkbenchApp {
       activeVibeCount: activeVibes.length,
     });
     this.cfg.pos_token_limit = safeLimit;
+    this.cfg.iphone_wallpaper_mode = this.apiSettings.iphone_wallpaper_mode ?? "off";
 
     const targetSceneId = this.actionMode === "free" ? "FREE" : this.activeSceneId;
     this.currentSceneItems = generateScenePrompts(targetSceneId, this.cfg);
@@ -5759,7 +5856,11 @@ export class WorkbenchApp {
     }
 
     const hint = this.currentSceneItems[0]?.canvas || "竖图 832x1216";
-    const [w, h] = parseCanvasSize(hint, this.apiSettings.canvas_preset);
+    const [w, h] = parseCanvasSize(
+      hint,
+      this.apiSettings.canvas_preset,
+      this.apiSettings.iphone_wallpaper_mode ?? "off"
+    );
     const activeVibes = this.getActiveVibeSlots();
     const estSingle = estimateNaiAnlas({
       model: this.apiSettings.model,
@@ -5904,10 +6005,11 @@ export class WorkbenchApp {
         if (this.abortController.signal.aborted) break;
         const task = tasks[i];
         const isTentaclePose = ALL_POSITIONS_TEMPLATES[task.sceneId]?.channel === "tentacle";
+        const wpMode: IphoneWallpaperMode = this.apiSettings.iphone_wallpaper_mode ?? "off";
         const effectiveCfg: CharacterConfig =
           task.stagePresetKeyOverride && !isTentaclePose
-            ? { ...this.cfg, pos_stage: task.stagePresetKeyOverride }
-            : this.cfg;
+            ? { ...this.cfg, pos_stage: task.stagePresetKeyOverride, iphone_wallpaper_mode: wpMode }
+            : { ...this.cfg, iphone_wallpaper_mode: wpMode };
         const genItems = generateScenePrompts(task.sceneId, effectiveCfg);
         const sceneItem = genItems[0];
         if (!sceneItem) continue;
@@ -5915,8 +6017,22 @@ export class WorkbenchApp {
         let rawPosPrompt: string;
         let customNeg: string;
         if (task.useManualPrompt && !task.stagePresetKeyOverride) {
-          rawPosPrompt = this.elPosTextarea.value.trim();
-          customNeg = this.elNegTextarea.value.trim();
+          const manualPos = this.elPosTextarea.value.trim();
+          const manualNeg = this.elNegTextarea.value.trim();
+          if (wpMode === "lockscreen") {
+            const combinedManual = mergePosAndNegToInline(manualPos, manualNeg);
+            const transformedManual = applyIphoneLockscreenTransform(combinedManual, {
+              enableNegatives: effectiveCfg.enable_negatives,
+              enableProse: effectiveCfg.enable_t5_prose,
+              skipCoordShift: task.sceneId === "MA0",
+            });
+            const spManual = splitPromptPosAndNeg(transformedManual);
+            rawPosPrompt = spManual.posPrompt;
+            customNeg = spManual.negPrompt;
+          } else {
+            rawPosPrompt = manualPos;
+            customNeg = manualNeg;
+          }
         } else {
           const sp = splitPromptPosAndNeg(sceneItem.prompt);
           rawPosPrompt = sp.posPrompt;
@@ -5925,10 +6041,12 @@ export class WorkbenchApp {
 
         const isPixelC5 = isC5LowresPixelStyleActive(effectiveCfg);
         const [w, h] = isPixelC5
-          ? sceneItem.canvas.includes("384x512")
-            ? [384, 512]
-            : [512, 384]
-          : parseCanvasSize(sceneItem.canvas, this.apiSettings.canvas_preset);
+          ? wpMode === "canvas_only" || wpMode === "lockscreen"
+            ? [IPHONE_WALLPAPER_PIXEL_C5_SIZE[0], IPHONE_WALLPAPER_PIXEL_C5_SIZE[1]]
+            : sceneItem.canvas.includes("384x512")
+              ? [384, 512]
+              : [512, 384]
+          : parseCanvasSize(sceneItem.canvas, this.apiSettings.canvas_preset, wpMode);
 
         const reqSeed =
           typeof task.fixedSeedOverride === "number" && task.fixedSeedOverride >= 0
@@ -6006,7 +6124,9 @@ export class WorkbenchApp {
         const ext = detectImageExt(finalBytes);
         const timeTag = formatTimeHHMMSS();
         const stageFileTag = task.stageCode ? `_${formatStageFileTag(task.stageCode)}` : "";
-        const filename = `${timeTag}_${task.sceneId}${stageFileTag}_s${res.seed}${isUpscaled ? "_2x" : ""}${ext}`;
+        const wpFileTag =
+          wpMode === "lockscreen" ? "_iPhoneLock" : wpMode === "canvas_only" ? "_iPhone" : "";
+        const filename = `${timeTag}_${task.sceneId}${stageFileTag}${wpFileTag}_s${res.seed}${isUpscaled ? "_2x" : ""}${ext}`;
         const copyForBlob = new Uint8Array(finalBytes.byteLength);
         copyForBlob.set(finalBytes);
         const objectUrl = URL.createObjectURL(new Blob([copyForBlob], { type: "image/png" }));
@@ -6126,6 +6246,7 @@ export class WorkbenchApp {
       uc_preset_mode: this.apiSettings.uc_preset_mode,
       extra_uc: this.apiSettings.extra_uc,
       append_v5_quality: this.apiSettings.append_v5_quality,
+      iphone_wallpaper_mode: this.apiSettings.iphone_wallpaper_mode ?? "off",
     };
   }
 
@@ -6510,6 +6631,14 @@ export class WorkbenchApp {
       this.apiSettings.uc_preset_mode = snap.uc_preset_mode;
       this.apiSettings.extra_uc = snap.extra_uc;
       this.apiSettings.append_v5_quality = snap.append_v5_quality;
+      if (
+        snap.iphone_wallpaper_mode === "off" ||
+        snap.iphone_wallpaper_mode === "canvas_only" ||
+        snap.iphone_wallpaper_mode === "lockscreen"
+      ) {
+        this.apiSettings.iphone_wallpaper_mode = snap.iphone_wallpaper_mode;
+      }
+      this.cfg.iphone_wallpaper_mode = this.apiSettings.iphone_wallpaper_mode ?? "off";
       saveActiveConfig(this.cfg);
       saveApiSettings(this.apiSettings);
     }
@@ -8495,6 +8624,21 @@ export class WorkbenchApp {
           changedNotes.push(k);
         }
       }
+      if (
+        cfgPatch.iphone_wallpaper_mode === "off" ||
+        cfgPatch.iphone_wallpaper_mode === "canvas_only" ||
+        cfgPatch.iphone_wallpaper_mode === "lockscreen"
+      ) {
+        this.apiSettings.iphone_wallpaper_mode = cfgPatch.iphone_wallpaper_mode;
+      }
+      if (
+        this.apiSettings.iphone_wallpaper_mode !== "off" &&
+        this.apiSettings.iphone_wallpaper_mode !== "canvas_only" &&
+        this.apiSettings.iphone_wallpaper_mode !== "lockscreen"
+      ) {
+        this.apiSettings.iphone_wallpaper_mode = "off";
+      }
+      this.cfg.iphone_wallpaper_mode = this.apiSettings.iphone_wallpaper_mode;
 
       if (
         params.action_mode === "positions" ||

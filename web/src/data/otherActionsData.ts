@@ -117,6 +117,24 @@ import {
   type MatsuriLightMode,
   type MatsuriLightSpec,
 } from "./matsuriStealthActionsData";
+import {
+  ALL_RAW_BEACH_ENTRIES,
+  BEACH_ANTI_INDOOR_POOL_UC,
+  BEACH_BAREFOOT_UC,
+  BEACH_CANON_UNIFORM_BAN_UC,
+  BEACH_CROWD_GUARD_UC,
+  BEACH_LIGHT_DEFAULTS,
+  BEACH_PURE_SPREAD_ANTI_CUM_UC,
+  BEACH_SOLO_PARTNER_BAN_UC,
+  BEACH_SOLO_SPREAD_EXTRA_UC,
+  CANON_NEG_UNBLOCK_FOR_BEACH_PICNIC,
+  JAVELIN_BEACH_SKIN_INJECTION,
+  type BeachCameraMode,
+  type BeachLightMode,
+  type BeachLightSpec,
+  type BeachPicnicActionCategory,
+  type JavelinBeachSkinInjectionSpec,
+} from "./beachPicnicActionsData";
 
 export {
   AFTERSEX_DRIP_DRESSED_CHEST_UC,
@@ -125,8 +143,17 @@ export {
   APRON_ONLY_UC,
   BATHROOM_LIGHT_DEFAULTS,
   BATHROOM_TOWEL_UC,
+  BEACH_ANTI_INDOOR_POOL_UC,
+  BEACH_BAREFOOT_UC,
+  BEACH_CANON_UNIFORM_BAN_UC,
+  BEACH_CROWD_GUARD_UC,
+  BEACH_LIGHT_DEFAULTS,
+  BEACH_PURE_SPREAD_ANTI_CUM_UC,
+  BEACH_SOLO_PARTNER_BAN_UC,
+  BEACH_SOLO_SPREAD_EXTRA_UC,
   CAMPING_BAREFOOT_BAN_UC,
   CAMPING_LIGHT_DEFAULTS,
+  CANON_NEG_UNBLOCK_FOR_BEACH_PICNIC,
   CAR_ANTI_BEDROOM_UC,
   CAR_BACKSEAT_NO_WHEEL_UC,
   CAR_BAREFOOT_BAN_UC,
@@ -145,6 +172,7 @@ export {
   FUTA_APRON_NO_LEGWEAR,
   FUTA_NAKED_APRON_CORE,
   HOUSEWORK_LIGHT_DEFAULTS,
+  JAVELIN_BEACH_SKIN_INJECTION,
   KITCHEN_LANDSCAPE_ANTI_LETTERBOX_UC,
   kitchenLegwearTagsFor,
   MATSURI_ANTI_INDOOR_UC,
@@ -173,6 +201,10 @@ export {
   type AftersexDripLightMode,
   type BathroomActionCategory,
   type BathroomLightMode,
+  type BeachCameraMode,
+  type BeachLightMode,
+  type BeachLightSpec,
+  type BeachPicnicActionCategory,
   type CampingActionCategory,
   type CampingDuoMeta,
   type CampingLightMode,
@@ -183,6 +215,7 @@ export {
   type HouseworkActionCategory,
   type HouseworkDuoMeta,
   type HouseworkLightMode,
+  type JavelinBeachSkinInjectionSpec,
   type KitchenDuoMeta,
   type KitchenFootwearMode,
   type KitchenFutaYuriSpec,
@@ -334,6 +367,18 @@ export interface OtherActionTemplate {
   matsuri_c2_outfit_tags?: string;
   matsuri_partner_tags?: string;
   matsuri_expr_tags?: string;
+  is_beach_scene?: boolean;
+  is_beach_solo?: boolean;
+  is_aftermath_overflow?: boolean;
+  has_sandals_prop?: boolean;
+  allow_sideboob?: boolean;
+  beach_light_mode?: BeachLightMode;
+  beach_camera_mode?: BeachCameraMode;
+  javelin_ponytail_tag?: string;
+  futa_outfit?: string;
+  beach_partner_tags?: string;
+  beach_femboy_partner_tags?: string;
+  beach_expr_tags?: string;
 }
 
 export interface OtherActionChapter {
@@ -368,6 +413,7 @@ export const OTHER_ACTION_CATEGORIES: string[] = [
   "22. 温泉单人",
   "23. 车内玩法",
   "24. 夏日祭典",
+  "25. 海滩野餐",
 ];
 
 export const SF_MIRROR_UC = "pov hands, extra hands, 3 hands, extra fingers, bad hands";
@@ -494,7 +540,7 @@ const RAW_SF_ENTRIES: RawSfEntry[] = [
     female_prose:
       "posing in a steamy bathroom mirror wearing a chained black collar with black marker tally marks and a pink womb tattoo on her stomach, thick white cum overflowing from her pussy.",
     femboy_prose:
-      "posing in a steamy bathroom mirror wearing a chained black collar with black marker tally marks on his flat stomach and thighs, sticky white cum dripping down his inner thighs.",
+      "posing in a steamy bathroom mirror wearing a chained black collar with black marker tally marks on his bare stomach and thighs, sticky white cum dripping down his inner thighs.",
     futa_prose:
       "posing in a steamy bathroom mirror wearing a chained black collar with black marker tally marks on her stomach and thighs, her compact shaft erect above her cum-overflowing pussy.",
     femboy_extra_neg: "womb tattoo",
@@ -791,7 +837,7 @@ const RAW_SF_ENTRIES: RawSfEntry[] = [
     light_badge: "🏠床头柔光",
     light_tags: "soft bedroom sidelighting, warm skin highlights",
     light_prose:
-      "Soft bedroom sidelight glides down her chest, flat stomach, and inner thighs with clean wet highlights.",
+      "Soft bedroom sidelight glides down her chest, bare stomach, and inner thighs with clean wet highlights.",
     builtin_outfit: "unbuttoned cardigan, open cardigan, white thighhighs, no panties",
     framing_tags:
       "1.65::pov::, 1.6::first-person view::, 1.65::looking down::, 1.55::from above::, own chest at top, own hands between legs, sitting reclined, spread legs",
@@ -803,11 +849,11 @@ const RAW_SF_ENTRIES: RawSfEntry[] = [
     futa_tags:
       "bare breasts, 1.3::nipples::, holding own penis, 1.4::small penis::, erection, 1.4::precum::, pussy",
     female_prose:
-      "first-person downward body perspective looking steeply past her bare small breasts and flat stomach down to her spread thighs as both of her own hands gently part her cum-brimmed pussy.",
+      "first-person downward body perspective looking steeply past her bare breasts and bare stomach down to her spread thighs as both of her own hands gently part her cum-brimmed pussy.",
     femboy_prose:
-      "first-person downward body perspective looking steeply past his flat hairless chest and slim stomach down to his spread thighs as both of his own hands present his small erect penis dripping precum.",
+      "first-person downward body perspective looking steeply past his flat hairless chest and stomach down to his spread thighs as both of his own hands present his small erect penis dripping precum.",
     futa_prose:
-      "first-person downward body perspective looking steeply past her bare small breasts and flat stomach down to her spread thighs as one hand holds her compact shaft while the other shows her wet slit.",
+      "first-person downward body perspective looking steeply past her bare breasts and bare stomach down to her spread thighs as one hand holds her compact shaft while the other shows her wet slit.",
     extra_neg: "face, head, eyes",
     no_face_pov: true,
   },
@@ -1568,25 +1614,25 @@ const MAPPED_ONSEN_ENTRIES: RawSfEntry[] = ALL_RAW_ONSEN_ENTRIES.map((ons) => {
     ? isCameraLeadSolo
       ? ons.prose
           .replace(/,\s*sitting barefoot with knees parted wide\b/i, ", where {name} sits barefoot with knees parted wide")
-          .replace(/\ba rosy tipsy adult woman\b/gi, "rosy, tipsy {name}")
-          .replace(/\ba sultry tipsy adult woman\b/gi, "sultry, tipsy {name}")
-          .replace(/\ba ([a-z]+)\s+tipsy adult woman\b/gi, "$1 tipsy {name}")
-          .replace(/\ban adult woman\b/gi, "{name}")
+          .replace(/\ba rosy tipsy (?:adult woman|girl)\b/gi, "rosy, tipsy {name}")
+          .replace(/\ba sultry tipsy (?:adult woman|girl)\b/gi, "sultry, tipsy {name}")
+          .replace(/\ba ([a-z]+)\s+tipsy (?:adult woman|girl)\b/gi, "$1 tipsy {name}")
+          .replace(/\b(?:an adult woman|a girl)\b/gi, "{name}")
       : ons.prose
-          .replace(/^An adult woman\s+/i, "")
-          .replace(/^A (?:[a-z -]+\s+)?adult woman\s+/i, "")
-          .replace(/\ban adult woman\b/gi, "she")
-          .replace(/\ba (?:[a-z -]+\s+)?adult woman\b/gi, "she")
+          .replace(/^(?:An adult woman|A girl)\s+/i, "")
+          .replace(/^A (?:[a-z -]+\s+)?(?:adult woman|girl)\s+/i, "")
+          .replace(/\b(?:an adult woman|a girl)\b/gi, "she")
+          .replace(/\ba (?:[a-z -]+\s+)?(?:adult woman|girl)\b/gi, "she")
     : ons.prose;
   const femboyProse = cleanSoloProse
     .replace(
       /\bTwo girls in contrasting navy and sakura-pink floral yukata with intact collars covering their chests\b/i,
       "Crossdressing boy in a navy floral yukata with intact collar covering his flat chest"
     )
-    .replace(/\bAn adult woman\b/g, "A crossdressing boy")
-    .replace(/\ban adult woman\b/g, "a crossdressing boy")
-    .replace(/\bA ([a-z ,-]+?)\s+adult woman\b/g, "A $1 crossdressing boy")
-    .replace(/\ba ([a-z ,-]+?)\s+adult woman\b/gi, "a $1 crossdressing boy")
+    .replace(/\b(?:An adult woman|A girl)\b/g, "A crossdressing boy")
+    .replace(/\b(?:an adult woman|a girl)\b/g, "a crossdressing boy")
+    .replace(/\bA ([a-z ,-]+?)\s+(?:adult woman|girl)\b/g, "A $1 crossdressing boy")
+    .replace(/\ba ([a-z ,-]+?)\s+(?:adult woman|girl)\b/gi, "a $1 crossdressing boy")
     .replace(/\bShe\b/g, "He")
     .replace(/\bshe\b/g, "he")
     .replace(/\bhers\b/gi, "his")
@@ -1688,8 +1734,8 @@ const MAPPED_CAR_ENTRIES: RawSfEntry[] = ALL_RAW_CAR_INTERIOR_ENTRIES.map((car) 
       /\bTwo girls in contrasting white and black blouses with lifted pleated skirts\b/i,
       "Two crossdressing boys in contrasting white and black blouses with lifted pleated skirts"
     )
-    .replace(/\bAn adult woman\b/g, "A slender crossdressing boy")
-    .replace(/\ban adult woman\b/g, "a slender crossdressing boy")
+    .replace(/\b(?:An adult woman|A girl)\b/g, "A crossdressing boy")
+    .replace(/\b(?:an adult woman|a girl)\b/g, "a crossdressing boy")
     .replace(/\bher bare breasts\b/gi, "his flat chest")
     .replace(/\bbetween her bare breasts\b/gi, "across his flat chest")
     .replace(/\bbare breasts\b/gi, "flat chest")
@@ -1783,8 +1829,8 @@ const MAPPED_MATSURI_ENTRIES: RawSfEntry[] = ALL_RAW_MATSURI_ENTRIES.map((mts) =
       "Two crossdressing boys in contrasting sakura-pink and navy-blue summer yukatas"
     )
     .replace(/\bthe kitsune-masked girl\b/gi, "the kitsune-masked boy")
-    .replace(/\bAn adult woman\b/g, "A slender crossdressing boy")
-    .replace(/\ban adult woman\b/g, "a slender crossdressing boy")
+    .replace(/\b(?:An adult woman|A girl)\b/g, "A crossdressing boy")
+    .replace(/\b(?:an adult woman|a girl)\b/g, "a crossdressing boy")
     .replace(/\bShe\b/g, "He")
     .replace(/\bshe\b/g, "he")
     .replace(/\bhers\b/gi, "his")
@@ -1849,6 +1895,61 @@ const MAPPED_MATSURI_ENTRIES: RawSfEntry[] = ALL_RAW_MATSURI_ENTRIES.map((mts) =
   };
 });
 
+const MAPPED_BEACH_ENTRIES: RawSfEntry[] = ALL_RAW_BEACH_ENTRIES.map((bch) => {
+  const lightSpec = BEACH_LIGHT_DEFAULTS[bch.beach_light_mode];
+  const lightingMode: SfLightingMode =
+    bch.beach_light_mode === "golden_sunset_shoreline" ||
+    bch.beach_light_mode === "moonlit_bonfire_cove"
+      ? "warm_spot"
+      : "sunlit_indoor";
+
+  const femboyOutfit = bch.femboy_outfit_tags || bch.outfit_tags;
+
+  return {
+    id: bch.id,
+    title: bch.title,
+    sub: bch.sub,
+    category: bch.category,
+    canvas: bch.canvas,
+    camera_mode: "direct",
+    lighting_mode: lightingMode,
+    beach_light_mode: bch.beach_light_mode,
+    beach_camera_mode: bch.beach_camera_mode,
+    barefoot: bch.barefoot,
+    chest_covered: bch.chest_covered,
+    no_face_pov: Boolean(bch.pure_rear),
+    is_beach_scene: true,
+    is_beach_solo: bch.is_solo,
+    is_precoital_invite: Boolean(bch.is_precoital_invite),
+    is_aftermath_overflow: Boolean(bch.is_aftermath_overflow),
+    has_sandals_prop: Boolean(bch.has_sandals_prop),
+    allow_sideboob: Boolean(bch.allow_sideboob),
+    javelin_ponytail_tag: bch.javelin_ponytail_tag,
+    futa_outfit: bch.futa_outfit_tags,
+    beach_partner_tags: bch.partner_tags,
+    beach_femboy_partner_tags: bch.femboy_partner_tags,
+    beach_expr_tags: bch.expr_tags,
+    light_badge: lightSpec.badge,
+    light_tags: lightSpec.pos,
+    light_prose: "",
+    builtin_outfit: bch.outfit_tags,
+    femboy_outfit: femboyOutfit,
+    framing_tags: bch.framing_tags,
+    env_tags: bch.env_tags,
+    core_prop_tags: bch.core_prop_tags,
+    female_tags: bch.female_tags,
+    femboy_tags: bch.femboy_tags,
+    futa_tags: bch.futa_tags,
+    female_prose: bch.prose,
+    femboy_prose: bch.femboy_prose,
+    futa_prose: bch.prose,
+    prose_outfit_phrase: bch.prose_outfit_phrase,
+    solo_spread_spec: bch.solo_spread_spec,
+    solo_spread_disabled_reason: bch.solo_spread_disabled_reason,
+    extra_neg: bch.extra_neg,
+  };
+});
+
 const ALL_RAW_OTHER_ENTRIES: RawSfEntry[] = [
   ...RAW_SF_ENTRIES,
   ...ALL_RAW_KITCHEN_ENTRIES,
@@ -1862,6 +1963,7 @@ const ALL_RAW_OTHER_ENTRIES: RawSfEntry[] = [
   ...MAPPED_ONSEN_ENTRIES,
   ...MAPPED_CAR_ENTRIES,
   ...MAPPED_MATSURI_ENTRIES,
+  ...MAPPED_BEACH_ENTRIES,
 ];
 
 export const OTHER_ACTION_TEMPLATES: Record<string, OtherActionTemplate> = Object.fromEntries(

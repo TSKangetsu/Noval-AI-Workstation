@@ -10,7 +10,12 @@ import {
   APRON_ONLY_UC,
   BATHROOM_LIGHT_DEFAULTS,
   BATHROOM_TOWEL_UC,
+  BEACH_BAREFOOT_UC,
+  BEACH_LIGHT_DEFAULTS,
+  BEACH_PURE_SPREAD_ANTI_CUM_UC,
+  BEACH_SOLO_PARTNER_BAN_UC,
   BODY_PRESETS,
+  BUILTIN_CHARACTERS,
   BUNDLED_CUSTOM_PRESETS,
   CAMPING_BAREFOOT_BAN_UC,
   CAMPING_LIGHT_DEFAULTS,
@@ -41,6 +46,7 @@ import {
   POOL_LIGHT_DEFAULTS,
   POOL_SWIM_UC,
   POOL_SWIMWEAR_SPECS,
+  POS_CATEGORIES,
   POS_STAGE_PRESETS,
   resolveContrastingPhotoPortrait,
   resolveLightingForStyle,
@@ -51,6 +57,7 @@ import {
 } from "../src/data/engineConstants";
 import { BUNDLED_VIBE_PACKS, cloneBundledVibeItems } from "../src/data/bundledVibes";
 import {
+  applyIphoneLockscreenTransform,
   buildStageProgressionQueue,
   formatStageFileTag,
   generateScenePrompts,
@@ -61,6 +68,7 @@ import {
   countSeparatedT5Tokens,
   initT5Tokenizer,
   mergePosAndNegToInline,
+  parseStructuredPrompt,
   splitPromptPosAndNeg,
 } from "../src/engine/t5Tokenizer";
 import {
@@ -81,13 +89,17 @@ import {
   EXPECTED_FILM_TOOLBAR_W,
 } from "../src/ui/app";
 import {
+  applyTagSuggestionToValue,
   buildNaiGeneratePayload,
   convertWebpToPngWithMetadata,
   crc32Png,
   detectImageExt,
   estimateNaiAnlas,
+  extractTagSegmentAtCursor,
   formatOpusBatterySummary,
   injectPngTextChunks,
+  isTagQueryEligible,
+  parseCanvasSize,
   readPngTextChunks,
   unpackNaiResponseBytes,
 } from "../src/services/naiApiClient";
@@ -114,7 +126,13 @@ async function main(): Promise<void> {
   await initT5Tokenizer();
 
   // 1. Verify T5 exact SentencePiece tokenizer across all Multi-Angle, 51 Positions (POV & 3rd), and Free Action modes
-  const cfg = createDefaultCharacterConfig();
+  // Explicitly inject non-empty body/bust presets here so 512-token boundary checks stay at full weight after zero-injection defaults.
+  const cfg = {
+    ...createDefaultCharacterConfig(),
+    body_preset: "纤细娇小（原版默认 slender, petite）",
+    bust_preset: "平胸贫乳（flat chest, small breasts）",
+    skin_preset: "自然暖透肤（原版默认）",
+  };
   let totalPrompts = 0;
 
   for (const ch of MULTI_ANGLE_CHAPTERS) {
@@ -394,6 +412,59 @@ async function main(): Promise<void> {
     "M6-Tune2 must route anti-cropped-head UC into Negative prompt"
   );
 
+  // Verify default config & all BUILTIN_CHARACTERS / BUNDLED_CUSTOM_PRESETS default to zero-injection body/bust/skin
+  const zeroBodyKey = "🔄 不指定体型（随角色原设 · 零注入）";
+  const zeroBustKey = "🔄 不指定胸围（随角色原设 · 零注入）";
+  const zeroSkinKey = "🔄 不指定肤色（随角色原设 · 零注入）";
+  const zeroBodyCfg = createDefaultCharacterConfig();
+  assert.equal(zeroBodyCfg.body_preset, zeroBodyKey, "Default body_preset must be zero-injection");
+  assert.equal(zeroBodyCfg.bust_preset, zeroBustKey, "Default bust_preset must be zero-injection");
+  assert.equal(zeroBodyCfg.skin_preset, zeroSkinKey, "Default skin_preset must be zero-injection");
+  for (const [bName, bObj] of Object.entries(BUILTIN_CHARACTERS)) {
+    assert.equal(bObj.body_preset, zeroBodyKey, `BUILTIN_CHARACTERS[${bName}] body_preset must be zero-injection`);
+    assert.equal(bObj.bust_preset, zeroBustKey, `BUILTIN_CHARACTERS[${bName}] bust_preset must be zero-injection`);
+    assert.equal(bObj.skin_preset, zeroSkinKey, `BUILTIN_CHARACTERS[${bName}] skin_preset must be zero-injection`);
+  }
+  for (const [pName, pObj] of Object.entries(BUNDLED_CUSTOM_PRESETS)) {
+    assert.equal(pObj.body_preset, zeroBodyKey, `BUNDLED_CUSTOM_PRESETS[${pName}] body_preset must be zero-injection`);
+    assert.equal(pObj.bust_preset, zeroBustKey, `BUNDLED_CUSTOM_PRESETS[${pName}] bust_preset must be zero-injection`);
+    assert.equal(pObj.skin_preset, zeroSkinKey, `BUNDLED_CUSTOM_PRESETS[${pName}] skin_preset must be zero-injection`);
+  }
+  const [zeroBodyScene] = generateScenePrompts("P01", zeroBodyCfg, "3rd");
+  const zeroBodySplit = splitPromptPosAndNeg(zeroBodyScene.prompt);
+  assert(
+    !zeroBodySplit.posPrompt.includes("slender") &&
+      !zeroBodySplit.posPrompt.includes("petite") &&
+      !zeroBodySplit.posPrompt.includes("small breasts") &&
+      !zeroBodySplit.posPrompt.includes("pale skin") &&
+      !zeroBodySplit.posPrompt.includes(", ,") &&
+      !zeroBodySplit.negPrompt.includes("thick thighs") &&
+      !zeroBodySplit.negPrompt.includes(", ,"),
+    "Zero-injection body/bust/skin presets must inject zero body/bust/skin tags and zero double commas"
+  );
+
+  // Verify all OUTFIT_PRESETS (38 entries including 16 extracted scene outfits) compile cleanly under zero-injection defaults
+  assert.equal(Object.keys(OUTFIT_PRESETS).length, 38, "Expected 38 OUTFIT_PRESETS entries (22 base + 16 scene-derived)");
+  for (const outfitKey of Object.keys(OUTFIT_PRESETS)) {
+    const [oItem] = generateScenePrompts(
+      "P01",
+      { ...createDefaultCharacterConfig(), outfit_preset: outfitKey },
+      "3rd"
+    );
+    const spOut = splitPromptPosAndNeg(oItem.prompt);
+    assert(!/-?\d+(?:\.\d+)?::/.test(spOut.negPrompt), `Outfit '${outfitKey}' leaked :: weights into negative`);
+    const tokOut = countSeparatedT5Tokens({
+      posPrompt: spOut.posPrompt,
+      sceneNegPrompt: spOut.negPrompt,
+      ucPresetMode: "heavy",
+      appendQuality: true,
+    });
+    assert(
+      tokOut.posTokens <= 500 && tokOut.negTokens <= 512,
+      `Outfit '${outfitKey}' exceeded T5 budget: pos=${tokOut.posTokens}/500, neg=${tokOut.negTokens}/512`
+    );
+  }
+
   // 5. Verify add_cat_ears + tail-wrap on All-Positions pull_out & 5-stage progression
   for (const stageKey of Object.keys(POS_STAGE_PRESETS)) {
     const [stageProbe] = generateScenePrompts("P22", { ...cfg, pos_stage: stageKey }, "3rd");
@@ -591,6 +662,9 @@ async function main(): Promise<void> {
   const m2Cfg = {
     ...createDefaultCharacterConfig(),
     ...(m2RawPreset as Record<string, unknown>),
+    // Keep heaviest Slim-Tender + small breasts body/bust injection for 400-token V4.5 3-Vibe ceiling check
+    body_preset: "纤柔嫩骨·精致锁骨双向防折痕少女（Slim-Tender · 无腹褶无肋骨）",
+    bust_preset: "小巧适中（small breasts）",
     pos_token_limit: m2VibeSafeCeil,
   };
   for (const mode of ["pov", "3rd"] as const) {
@@ -721,7 +795,7 @@ async function main(): Promise<void> {
   }
 
   // 12. Verify Tentacle Series TN01~TN04 Built-In Environment Lock & Mixed Sequential Batch Isolation
-  assert.equal(ALL_POSITIONS_CHAPTERS.length, 83, "Expected 83 positions (P01..P51 + TN01..TN12 + BG01..BG20)");
+  assert.equal(ALL_POSITIONS_CHAPTERS.length, 109, "Expected 109 positions (P01..P77 + TN01..TN12 + BG01..BG20)");
   const mixedBatchCfg = {
     ...createDefaultCharacterConfig(),
     body_preset: "袖珍娇小窄肩细腰笔直长腿·微Q萌圆脸（0.25 chibi + short slender mini-lady）",
@@ -1366,7 +1440,9 @@ async function main(): Promise<void> {
       fnSoloNeg.has("testicles") &&
       fnSoloNeg.has("balls") &&
       fnSoloNeg.has("otoko no ko") &&
-      fnSoloNeg.has("flat chest") &&
+      fnSoloNeg.has("male chest") &&
+      fnSoloNeg.has("pectorals") &&
+      !fnSoloNeg.has("flat chest") &&
       fnSoloNeg.has("huge penis") &&
       !fnSoloNeg.has("penis"),
     "Futa No-Balls Solo P43 must preserve 1girl/breasts/x-ray, apply Anti-Pasted-On vulva strip + precum, unblock penis, and block testicles/femboy/oversize"
@@ -2442,6 +2518,23 @@ async function main(): Promise<void> {
     assert(countPromptT5Tokens(sItem.prompt).api_pos_tokens <= 512, `Style '${sName}' exceeded 512 T5 tokens`);
   }
 
+  const sunlitRingStyleKey =
+    "🌅✨ 强逆光高光比环光·狭长魅眼熟女风（mako + jo shin ogi + ohisashiburi + honyara-san + shexyo）";
+  assert(sunlitRingStyleKey in STYLE_PRESETS, "sunlit_ring_gloss_mature_r3_final style preset must exist in STYLE_PRESETS");
+  assert.equal(
+    resolveLightingForStyle(sunlitRingStyleKey),
+    "🔄 随画风与本幕默认光影（不额外覆盖）"
+  );
+  const [sunlitRingSf05] = generateScenePrompts(
+    "SF05",
+    { ...createDefaultCharacterConfig(), style_preset: sunlitRingStyleKey },
+    "3rd"
+  );
+  assert(
+    !/\bsunlight\b/i.test(sunlitRingSf05.prompt),
+    "sunlitRingStyleKey must strip sunlight on non-daylight scene SF05"
+  );
+
   // Verify cool_warm_25d_cel & milky_peach_3tier_cel have zero hardcoded sunlight/light-rays/character-hair bindings
   const cel25dEntry =
     LIGHTING_PRESETS["💎✨ 2.5D 冷暖撞色水润高反差光影（Coral-Peach Skin + Cool Violet Rim & Specular）"];
@@ -2476,8 +2569,8 @@ async function main(): Promise<void> {
 
   assert.equal(
     OTHER_ACTION_CHAPTERS.length,
-    325,
-    "Expected 325 Other Actions (30 SF + 60 KTD duo + 46 KT solo + 22 PLD duo + 11 PL solo + 7 CV + 8 BT + 15 HWD + 4 PS + 12 CP + 15 AFD + 55 ONS + 25 CAR + 15 MTS)"
+    348,
+    "Expected 348 Other Actions (30 SF + 60 KTD duo + 46 KT solo + 22 PLD duo + 11 PL solo + 7 CV + 8 BT + 15 HWD + 4 PS + 12 CP + 15 AFD + 55 ONS + 25 CAR + 15 MTS + 23 BCH)"
   );
   assert(
     OTHER_ACTION_CATEGORIES.includes("7. 裸围厨房") &&
@@ -2674,9 +2767,13 @@ async function main(): Promise<void> {
       tpl.aftersex_drip_expr_tags || "",
       tpl.onsen_expr_tags || "",
       tpl.onsen_partner_tags || "",
+      tpl.beach_expr_tags || "",
+      tpl.beach_partner_tags || "",
+      tpl.beach_femboy_partner_tags || "",
       tpl.swimsuit_state_override || "",
       tpl.builtin_outfit,
       tpl.femboy_outfit || "",
+      tpl.futa_outfit || "",
       tpl.female_tags,
       tpl.femboy_tags,
       tpl.futa_tags,
@@ -3884,7 +3981,8 @@ async function main(): Promise<void> {
         gender_mode: gm,
         style_preset: gm.startsWith("futa_") ? style6FutaKey : style6Key,
         lighting_preset: "🔄 随画风与本幕默认光影（不额外覆盖）",
-        body_preset: Object.keys(BODY_PRESETS).find((k) => k.includes("丰满沙漏")) || createDefaultCharacterConfig().body_preset,
+        body_preset: "纤细娇小（原版默认 slender, petite）",
+        bust_preset: "平胸贫乳（flat chest, small breasts）",
       };
       const [item] = generateScenePrompts(ch.id, btCfg, "3rd");
       assertZeroNestedColons(item.prompt, `${ch.id} (${gm})`);
@@ -4141,9 +4239,8 @@ async function main(): Promise<void> {
         gender_mode: gm,
         style_preset: gm.startsWith("futa_") ? style6FutaKey : style6Key,
         lighting_preset: "🔄 随画风与本幕默认光影（不额外覆盖）",
-        body_preset:
-          Object.keys(BODY_PRESETS).find((k) => k.includes("丰满沙漏")) ||
-          createDefaultCharacterConfig().body_preset,
+        body_preset: "纤细娇小（原版默认 slender, petite）",
+        bust_preset: "平胸贫乳（flat chest, small breasts）",
       };
       const [item] = generateScenePrompts(ch.id, hwdCfg, "3rd");
       assertZeroNestedColons(item.prompt, `${ch.id} (${gm})`);
@@ -4425,9 +4522,8 @@ async function main(): Promise<void> {
         gender_mode: gm,
         style_preset: gm.startsWith("futa_") ? style6FutaKey : style6Key,
         lighting_preset: "🔄 随画风与本幕默认光影（不额外覆盖）",
-        body_preset:
-          Object.keys(BODY_PRESETS).find((k) => k.includes("丰满沙漏")) ||
-          createDefaultCharacterConfig().body_preset,
+        body_preset: "纤细娇小（原版默认 slender, petite）",
+        bust_preset: "平胸贫乳（flat chest, small breasts）",
       };
       const [item] = generateScenePrompts(ch.id, psCfg, "3rd");
       assertZeroNestedColons(item.prompt, `${ch.id} (${gm})`);
@@ -4676,9 +4772,8 @@ async function main(): Promise<void> {
         gender_mode: gm,
         style_preset: gm.startsWith("futa_") ? style6FutaKey : style6Key,
         lighting_preset: "🔄 随画风与本幕默认光影（不额外覆盖）",
-        body_preset:
-          Object.keys(BODY_PRESETS).find((k) => k.includes("丰满沙漏")) ||
-          createDefaultCharacterConfig().body_preset,
+        body_preset: "纤细娇小（原版默认 slender, petite）",
+        bust_preset: "平胸贫乳（flat chest, small breasts）",
       };
       const [item] = generateScenePrompts(ch.id, cpCfg, "3rd");
       assertZeroNestedColons(item.prompt, `${ch.id} (${gm})`);
@@ -5095,12 +5190,10 @@ async function main(): Promise<void> {
             negSet.has("eyes"),
           `AFD14 (${gm}) failed pure-rear classic white sundress face/eye/narrow-hips/hat guards`
         );
-        if (gm !== "femboy") {
-          assert(
-            sp.posPrompt.includes("1.35::plump thighs::"),
-            `AFD14 (${gm}) must include 1.35::plump thighs::`
-          );
-        }
+        assert(
+          !sp.posPrompt.includes("plump thighs") && !sp.negPrompt.includes("thigh gap"),
+          `AFD14 (${gm}) must not hardcode plump thighs or block thigh gap`
+        );
       }
 
       const tok = countSeparatedT5Tokens({
@@ -5809,6 +5902,11 @@ async function main(): Promise<void> {
         ...createDefaultCharacterConfig(),
         gender_mode: gm,
         style_preset: style6Key,
+        body_preset:
+          ch.id === "CAR11"
+            ? "丰满肉感微胖（plump, curvy, wide hips, thick thighs）"
+            : "纤细娇小（原版默认 slender, petite）",
+        bust_preset: "平胸贫乳（flat chest, small breasts）",
         other_use_scene_outfit: true,
         lighting_preset: "🔄 随画风与本幕默认光影（不额外覆盖）",
       };
@@ -5921,6 +6019,8 @@ async function main(): Promise<void> {
             ...createDefaultCharacterConfig(),
             gender_mode: gm,
             style_preset: style6Key,
+            body_preset: "纤细娇小（原版默认 slender, petite）",
+            bust_preset: "平胸贫乳（flat chest, small breasts）",
             other_use_scene_outfit: true,
             lighting_preset: "🔄 随画风与本幕默认光影（不额外覆盖）",
             solo_spread_mode: sMode,
@@ -5961,8 +6061,8 @@ async function main(): Promise<void> {
         if (gm === "femboy") {
           assert(
             !/\badult woman\b|\bpussy\b|\blabia\b|\bbare breasts\b/i.test(posNoInlineNeg) &&
-              posNoInlineNeg.includes("a slender crossdressing boy"),
-            `${ch.id}_${sMode} (femboy) leaked female anatomy or missed 'a slender crossdressing boy'`
+              posNoInlineNeg.includes("a crossdressing boy"),
+            `${ch.id}_${sMode} (femboy) leaked female anatomy or missed 'a crossdressing boy'`
           );
         }
         if (sMode === "pure") {
@@ -6105,6 +6205,8 @@ async function main(): Promise<void> {
           ...createDefaultCharacterConfig(),
           gender_mode: gm,
           style_preset: style6Key,
+          body_preset: "纤细娇小（原版默认 slender, petite）",
+          bust_preset: "平胸贫乳（flat chest, small breasts）",
           other_use_scene_outfit: true,
           lighting_preset: "🔄 随画风与本幕默认光影（不额外覆盖）",
         },
@@ -6197,6 +6299,8 @@ async function main(): Promise<void> {
             ...createDefaultCharacterConfig(),
             gender_mode: gm,
             style_preset: style6Key,
+            body_preset: "纤细娇小（原版默认 slender, petite）",
+            bust_preset: "平胸贫乳（flat chest, small breasts）",
             other_use_scene_outfit: true,
             lighting_preset: "🔄 随画风与本幕默认光影（不额外覆盖）",
             solo_spread_mode: sMode,
@@ -6227,8 +6331,8 @@ async function main(): Promise<void> {
         if (gm === "femboy") {
           assert(
             !/\badult woman\b|\bpussy\b|\blabia\b|\bbare breasts\b/i.test(posNoInlineNeg) &&
-              posNoInlineNeg.includes("a slender crossdressing boy"),
-            `${ch.id}_${sMode} (femboy) leaked female anatomy or missed 'a slender crossdressing boy'`
+              posNoInlineNeg.includes("a crossdressing boy"),
+            `${ch.id}_${sMode} (femboy) leaked female anatomy or missed 'a crossdressing boy'`
           );
         }
         if (sMode === "pure") {
@@ -6285,6 +6389,375 @@ async function main(): Promise<void> {
       mtsSkillText
     ),
     "nai-matsuri-stealth/SKILL.md leaked codebase/build vocabulary"
+  );
+
+  // 17.16 Verify 23 Beach Picnic & Beach Volleyball Scenes (BCH01..BCH23 = 124 Prompts: 10 Duo x 4 + 9 Volleyball Aftermath Solo x 4 + 4 Solo 3-Stage x 3 x 4), Javelin Skin & Canon Unblock, M6-Tune2 & M2 3-Vibe 0-Trim Ceilings, BCH19 Pure-Rear, & Skill Hygiene
+  assert(
+    OTHER_ACTION_CATEGORIES.includes("25. 海滩野餐"),
+    "OTHER_ACTION_CATEGORIES must include '25. 海滩野餐'"
+  );
+  for (const [lKey, lEntry] of Object.entries(LIGHTING_PRESETS)) {
+    assert(
+      !/海滩野餐专属/.test(lKey) && !/^beach_picnic_/i.test(lEntry.code),
+      `Beach Picnic lighting must stay 100% scene-bound and NOT appear in global LIGHTING_PRESETS: ${lKey}`
+    );
+  }
+  assert.equal(
+    Object.keys(BEACH_LIGHT_DEFAULTS).length,
+    5,
+    "Expected 5 scene-bound BEACH_LIGHT_DEFAULTS"
+  );
+  assert(
+    BEACH_LIGHT_DEFAULTS.dazzling_tropical_noon.backlit &&
+      BEACH_LIGHT_DEFAULTS.parasol_dappled_shade.backlit &&
+      BEACH_LIGHT_DEFAULTS.crystal_shallows_caustics.backlit &&
+      BEACH_LIGHT_DEFAULTS.golden_sunset_shoreline.backlit &&
+      !BEACH_LIGHT_DEFAULTS.moonlit_bonfire_cove.backlit,
+    "moonlit_bonfire_cove must set backlit: false while daytime/sunset beach modes set backlit: true"
+  );
+
+  const bchChapters = OTHER_ACTION_CHAPTERS.filter((c) => c.id.startsWith("BCH"));
+  assert.equal(bchChapters.length, 23, "Expected 23 Beach Picnic scenes (BCH01..BCH23)");
+  const bchDuoChapters = bchChapters.filter((c) => !OTHER_ACTION_TEMPLATES[c.id]?.is_beach_solo);
+  const bchVolleyballSoloChapters = bchChapters.filter((c) =>
+    Boolean(
+      OTHER_ACTION_TEMPLATES[c.id]?.is_beach_solo &&
+        OTHER_ACTION_TEMPLATES[c.id]?.is_aftermath_overflow
+    )
+  );
+  const bchSpreadSoloChapters = bchChapters.filter((c) =>
+    Boolean(
+      OTHER_ACTION_TEMPLATES[c.id]?.is_beach_solo &&
+        OTHER_ACTION_TEMPLATES[c.id]?.solo_spread_spec
+    )
+  );
+  assert.equal(bchDuoChapters.length, 10, "Expected 10 Beach Duo scenes (BCH01, BCH02, BCH04..BCH11)");
+  assert.equal(
+    bchVolleyballSoloChapters.length,
+    9,
+    "Expected 9 Beach Volleyball Solo Aftermath scenes (BCH03, BCH16..BCH23)"
+  );
+  assert.equal(
+    bchSpreadSoloChapters.length,
+    4,
+    "Expected 4 Beach Solo 3-stage spread scenes (BCH12..BCH15)"
+  );
+
+  const javelinBuiltinSpec = BUILTIN_CHARACTERS["标枪 Javelin（碧蓝航线）"];
+  const m6Tune2BeachKey = "🎨 柔雾白纱无界油画 · 点鼻小嘴内联锁脸款（M6-Tune2 保留款 · 无界油画感）";
+  const bchRearVolleyballSet = new Set(["BCH18", "BCH19", "BCH20"]);
+  const bchSoloPartnerBanTokens = BEACH_SOLO_PARTNER_BAN_UC.split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const bchPureAntiCumTokens = BEACH_PURE_SPREAD_ANTI_CUM_UC.split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+
+  let bchDuoVerifiedCount = 0;
+  let bchVolleyballVerifiedCount = 0;
+  let bchSpreadSoloVerifiedCount = 0;
+  let maxBchPosTokens = 0;
+  let maxBchMultiBoxPosTokens = 0;
+  let maxBchNegTokens = 0;
+
+  for (const ch of bchChapters) {
+    const tpl = OTHER_ACTION_TEMPLATES[ch.id];
+    assert(tpl?.is_beach_scene && tpl.beach_light_mode, `${ch.id} missing beach metadata`);
+    const stages = tpl.solo_spread_spec ? (["off", "pure", "cum"] as const) : (["off"] as const);
+    for (const sMode of stages) {
+      for (const gm of ["normal", "femboy", "futa_no_balls", "futa_with_balls"] as const) {
+        // Worst-case 0-trim stress profile: M6-Tune2 + JavelinSkin + Slim-Tender + small breasts
+        const [item] = generateScenePrompts(
+          ch.id,
+          {
+            ...createDefaultCharacterConfig(),
+            char_tag: javelinBuiltinSpec.char_tag,
+            eng_name: javelinBuiltinSpec.eng_name,
+            canon_neg_tags: m2RawPreset.canon_neg_tags as string,
+            gender_mode: gm,
+            style_preset: m6Tune2BeachKey,
+            lighting_preset: "🔄 随画风与本幕默认光影（不额外覆盖）",
+            body_preset: "纤柔嫩骨·精致锁骨双向防折痕少女（Slim-Tender · 无腹褶无肋骨）",
+            bust_preset: "小巧适中（small breasts）",
+            other_use_scene_outfit: true,
+            solo_spread_mode: sMode,
+          },
+          "3rd"
+        );
+        const lbl = `${ch.id}_${sMode} (${gm})`;
+        assertZeroNestedColons(item.prompt, lbl);
+        const sp = splitPromptPosAndNeg(item.prompt);
+        assert(!/-?\d+(?:\.\d+)?::/.test(sp.negPrompt), `${lbl} negPrompt has weight`);
+        const tok = countSeparatedT5Tokens({
+          posPrompt: sp.posPrompt,
+          sceneNegPrompt: sp.negPrompt,
+          ucPresetMode: "heavy",
+          appendQuality: true,
+        });
+        const isMultiBox = sp.posPrompt.includes("[Character 1");
+        const posCeiling = isMultiBox ? 490 : 500;
+        assert(
+          tok.posTokens <= posCeiling && tok.negTokens <= 512,
+          `${lbl} exceeded M6-Tune2 + JavelinSkin T5 budget: pos=${tok.posTokens}/${posCeiling}, neg=${tok.negTokens}/512`
+        );
+        if (tok.posTokens > maxBchPosTokens) maxBchPosTokens = tok.posTokens;
+        if (isMultiBox && tok.posTokens > maxBchMultiBoxPosTokens) {
+          maxBchMultiBoxPosTokens = tok.posTokens;
+        }
+        if (tok.negTokens > maxBchNegTokens) maxBchNegTokens = tok.negTokens;
+
+        const posNoInlineNeg = sp.posPrompt.replace(/-\d+(?:\.\d+)?::[\s\S]*?::/g, "");
+        const negSet = new Set(
+          sp.negPrompt
+            .split(",")
+            .map((s) => s.trim().toLowerCase())
+            .filter(Boolean)
+        );
+
+        // Javelin Beach Picnic skin & canon/style unblock invariants
+        if (gm !== "femboy") {
+          assert(
+            posNoInlineNeg.includes("1.45::javelin (beach picnic!) (azur lane)::"),
+            `${lbl} missing canonical Javelin Beach Picnic skin tag`
+          );
+        } else {
+          assert(
+            !posNoInlineNeg.includes("javelin (beach picnic!)") &&
+              posNoInlineNeg.includes("mini crown"),
+            `${lbl} femboy must omit 'javelin (beach picnic!)' while keeping mini crown/ribbon/scrunchie`
+          );
+        }
+        for (const unb of ["crown", "tiara", "hair crown", "wristband", "bracelet", "swimsuit", "bikini", "oiled"]) {
+          assert(!negSet.has(unb), `${lbl} left '${unb}' blocked in negPrompt`);
+        }
+        for (const blk of ["serafuku", "neckerchief", "plaid", "gloves"]) {
+          assert(negSet.has(blk), `${lbl} failed to keep '${blk}' blocked in negPrompt`);
+        }
+
+        // 0-truncation prose check
+        const rawBaseProse = gm === "femboy" ? tpl.femboy_prose : tpl.female_prose;
+        let expectedProseCore = rawBaseProse.replace(/\.+\s*$/, "");
+        if (sMode !== "off" && tpl.solo_spread_spec?.strip_base_hand_clause) {
+          for (const cl of tpl.solo_spread_spec.strip_base_hand_clause.split("|").filter(Boolean)) {
+            expectedProseCore = expectedProseCore.replace(cl, "");
+          }
+        }
+        if (tpl.is_beach_solo) {
+          expectedProseCore = expectedProseCore.replace(/\b(as|where) (?:she|he)\b/i, "$1 Javelin");
+        }
+        assert(
+          sp.posPrompt.includes(expectedProseCore),
+          `${lbl} truncated base prose (posTokens=${tok.posTokens})`
+        );
+
+        if (ch.id === "BCH01") {
+          assert(
+            negSet.has("nipples") && negSet.has("areolae") && !negSet.has("bare breasts"),
+            `${lbl} BCH01 allow_sideboob must block nipples/areolae without blocking bare breasts`
+          );
+        }
+        if (ch.id === "BCH10") {
+          assert(
+            !/\bbacklighting\b/i.test(posNoInlineNeg),
+            `${lbl} BCH10 moonlit_bonfire_cove must strip backlighting`
+          );
+        }
+        if (ch.id === "BCH12") {
+          assert(
+            negSet.has("wearing sandals") && !negSet.has("sandals"),
+            `${lbl} BCH12 placed-sandals prop must use 'wearing sandals' without bare 'sandals'`
+          );
+        }
+        if (ch.id === "BCH19") {
+          assert(
+            !/\b(?:gradient eyes|eyelashes|anime face|dot nose|looking at viewer|looking back|round face|collarbone)\b/i.test(
+              posNoInlineNeg
+            ) && !sp.posPrompt.includes("-0.95::nose bridge"),
+            `${lbl} BCH19 pure_rear leaked front-facing face/eye/collarbone/counterweight tokens`
+          );
+          assert(
+            negSet.has("face") && negSet.has("eyes") && negSet.has("looking back"),
+            `${lbl} BCH19 pure_rear missing anti-turn UC`
+          );
+        }
+        if (tpl.is_beach_solo) {
+          for (const pt of bchSoloPartnerBanTokens) {
+            assert(negSet.has(pt), `${lbl} missing BEACH_SOLO_PARTNER_BAN_UC '${pt}'`);
+          }
+        }
+        if (tpl.is_aftermath_overflow && (gm === "futa_no_balls" || gm === "futa_with_balls")) {
+          assert(
+            !/\bsmall penis\b|\bsmall testicles\b/i.test(posNoInlineNeg),
+            `${lbl} volleyball aftermath futa must keep bikini bottom intact without bare penis/testicles`
+          );
+          if (!bchRearVolleyballSet.has(ch.id)) {
+            assert(posNoInlineNeg.includes("1.35::bulge::"), `${lbl} missing frontal 1.35::bulge::`);
+          } else {
+            assert(!posNoInlineNeg.includes("bulge"), `${lbl} rear volleyball pose must omit frontal bulge`);
+          }
+        }
+        if (tpl.is_precoital_invite) {
+          if (sMode === "cum") {
+            assert(
+              item.subTitle.includes("💧掰开+白流出") &&
+                !negSet.has("cum") &&
+                !negSet.has("after sex") &&
+                /\bafter sex\b/i.test(posNoInlineNeg),
+              `${lbl} failed Stage-3 cum spread checks`
+            );
+          } else {
+            if (sMode === "pure") {
+              assert(item.subTitle.includes("🫶掰开差分"), `${lbl} missing pure spread badge`);
+            }
+            for (const ac of bchPureAntiCumTokens) {
+              assert(negSet.has(ac), `${lbl} missing anti-cum UC '${ac}'`);
+            }
+            assert(!/\bafter sex\b|\bcum\b/i.test(posNoInlineNeg), `${lbl} leaked cum/after sex`);
+          }
+        }
+        if (gm === "femboy") {
+          assert(
+            !/\b(she|her|hers|girl|girls|woman|female|breasts|sideboob|underboob|cleavage|pussy|labia|vaginal|clitoris|cleft)\b/i.test(
+              posNoInlineNeg
+            ),
+            `${lbl} femboy leaked female token`
+          );
+        }
+
+        // Also verify M2 3-Vibe 400-token ceiling + Heavy UC <= 512 on every single combination!
+        const [m2BchItem] = generateScenePrompts(
+          ch.id,
+          {
+            ...createDefaultCharacterConfig(),
+            ...(m2RawPreset as Record<string, unknown>),
+            body_preset: "纤柔嫩骨·精致锁骨双向防折痕少女（Slim-Tender · 无腹褶无肋骨）",
+            bust_preset: "小巧适中（small breasts）",
+            gender_mode: gm,
+            solo_spread_mode: sMode,
+            pos_token_limit: m2VibeSafeCeil,
+            other_use_scene_outfit: true,
+          },
+          "3rd"
+        );
+        const spM2Bch = splitPromptPosAndNeg(m2BchItem.prompt);
+        const tokM2Bch = countSeparatedT5Tokens({
+          posPrompt: spM2Bch.posPrompt,
+          sceneNegPrompt: spM2Bch.negPrompt,
+          ucPresetMode: "heavy",
+          appendQuality: true,
+        });
+        assert(
+          tokM2Bch.posTokens <= 400 && tokM2Bch.negTokens <= 512,
+          `M2 3-Vibe ${lbl} exceeded budget: pos=${tokM2Bch.posTokens}/400, neg=${tokM2Bch.negTokens}/512`
+        );
+
+        if (!tpl.is_beach_solo) {
+          bchDuoVerifiedCount++;
+        } else if (tpl.is_aftermath_overflow) {
+          bchVolleyballVerifiedCount++;
+        } else {
+          bchSpreadSoloVerifiedCount++;
+        }
+      }
+    }
+  }
+  assert.equal(bchDuoVerifiedCount, 40, "Expected 40 verified Beach Duo prompts (10 x 4)");
+  assert.equal(
+    bchVolleyballVerifiedCount,
+    36,
+    "Expected 36 verified Beach Volleyball Aftermath Solo prompts (9 x 4)"
+  );
+  assert.equal(
+    bchSpreadSoloVerifiedCount,
+    48,
+    "Expected 48 verified Beach Solo 3-stage prompts (4 x 3 x 4)"
+  );
+  const bchVerifiedCount =
+    bchDuoVerifiedCount + bchVolleyballVerifiedCount + bchSpreadSoloVerifiedCount;
+  assert.equal(bchVerifiedCount, 124, "Expected 124 total Beach Picnic & Volleyball prompts");
+
+  // Verify non-Javelin character identity isolation & custom outfit isolation + BCH19 global expression resistance + Quad-Stack Lockscreen Neg <= 512
+  const [bch01Laffey] = generateScenePrompts(
+    "BCH01",
+    { ...createDefaultCharacterConfig(), other_use_scene_outfit: true },
+    "3rd"
+  );
+  assert(
+    !bch01Laffey.prompt.includes("javelin (beach picnic!)") &&
+      bch01Laffey.prompt.includes("laffey (azur lane)"),
+    "Non-Javelin characters must NOT inject Javelin Beach Picnic skin tag"
+  );
+  const [bch21CustomOut] = generateScenePrompts(
+    "BCH21",
+    {
+      ...createDefaultCharacterConfig(),
+      char_tag: javelinBuiltinSpec.char_tag,
+      eng_name: javelinBuiltinSpec.eng_name,
+      canon_neg_tags: javelinBuiltinSpec.canon_neg_tags,
+      outfit_preset: "🐰 逆兔女郎装 · 经典黑爱心胸贴 + 腿环过膝袜（Reverse Bunnysuit · 胸贴版）",
+      other_use_scene_outfit: false,
+    },
+    "3rd"
+  );
+  assert(
+    !bch21CustomOut.prompt.includes("javelin (beach picnic!)") &&
+      !bch21CustomOut.prompt.includes("blue frilled bikini") &&
+      !bch21CustomOut.prompt.includes("from bikini"),
+    "other_use_scene_outfit=false must strip Javelin Beach Picnic skin, blue frilled bikini, and 'from bikini'"
+  );
+  const [bch19ExprTest] = generateScenePrompts(
+    "BCH19",
+    {
+      ...createDefaultCharacterConfig(),
+      style_preset: style6Key,
+      expr_preset: Object.keys(EXPRESSION_PRESETS)[2] || Object.keys(EXPRESSION_PRESETS)[0],
+      expr_heart_eyes: true,
+      other_use_scene_outfit: true,
+    },
+    "3rd"
+  );
+  assert(
+    !/\blooking at viewer\b|\bheart-shaped pupils\b/i.test(
+      splitPromptPosAndNeg(bch19ExprTest.prompt).posPrompt
+    ),
+    "BCH19 pure_rear must suppress global facial expression post-pass"
+  );
+  const [bchQuadStack] = generateScenePrompts(
+    "BCH10",
+    {
+      ...createDefaultCharacterConfig(),
+      ...(m2RawPreset as Record<string, unknown>),
+      body_preset: "纤柔嫩骨·精致锁骨双向防折痕少女（Slim-Tender · 无腹褶无肋骨）",
+      bust_preset: "小巧适中（small breasts）",
+      gender_mode: "femboy",
+      enable_condom: true,
+      enable_uterus_xray: true,
+      iphone_wallpaper_mode: "lockscreen",
+      other_use_scene_outfit: true,
+    },
+    "3rd"
+  );
+  const spBchQuad = splitPromptPosAndNeg(bchQuadStack.prompt);
+  const tokBchQuad = countSeparatedT5Tokens({
+    posPrompt: spBchQuad.posPrompt,
+    sceneNegPrompt: spBchQuad.negPrompt,
+    ucPresetMode: "heavy",
+    appendQuality: true,
+  });
+  assert(
+    tokBchQuad.posTokens <= 490 && tokBchQuad.negTokens <= 512,
+    `BCH10 quad-stack lockscreen+condom+xray+heavyUC exceeded T5 budget: pos=${tokBchQuad.posTokens}/490, neg=${tokBchQuad.negTokens}/512`
+  );
+
+  // Verify .agents/skills/nai-beach-picnic/SKILL.md hygiene (zero BCH SKU IDs or code/build vocabulary leaks)
+  const bchSkillDoc = path.resolve(process.cwd(), "../.agents/skills/nai-beach-picnic/SKILL.md");
+  assert(fs.existsSync(bchSkillDoc), `Missing nai-beach-picnic SKILL.md: ${bchSkillDoc}`);
+  const bchSkillText = fs.readFileSync(bchSkillDoc, "utf8");
+  assert(
+    !/\bBCH[0-2]\d\b|storyEngine|engineConstants|otherActionsData|beachPicnicActionsData|verify_engine|NovelAI_Workbench\.html|vite build|tsc --noEmit|npm --prefix/i.test(
+      bchSkillText
+    ),
+    "nai-beach-picnic/SKILL.md leaked BCH SKU IDs or codebase/build vocabulary"
   );
 
   // 18. Verify Opus Battery Percentage & Recharge Formatter
@@ -6461,8 +6934,240 @@ async function main(): Promise<void> {
     "workbench.css must keep .topbar-group-left at order: -1 on <=768px, flex: 1 1 100% on wrapped prompt rows, top: 0 full-stage portrait overlays, and sleek <16px mobile control typography"
   );
 
+  // Verify P52..P77 Positions expansion (+26 poses + 4 human POS_CATEGORIES + specialized channels)
+  const idxCat9 = POS_CATEGORIES.indexOf("9. 手部爱抚·指技前戏系");
+  const idxCat10 = POS_CATEGORIES.indexOf("10. 触手缠缚·苗床产卵系");
+  const expectedNewCats = [
+    "12. 足部·足交踩踏奉仕系",
+    "13. 胸部·乳交夹持进阶系",
+    "14. 腋下·膝窝·特化夹持系",
+    "15. 后庭·菊穴肛交特化系",
+  ];
+  assert(idxCat9 >= 0 && idxCat10 === idxCat9 + 5, "New human categories 12..15 must be placed contiguously between 9. and 10.");
+  for (let i = 0; i < expectedNewCats.length; i++) {
+    assert.equal(POS_CATEGORIES[idxCat9 + 1 + i], expectedNewCats[i], `POS_CATEGORIES slot ${i} mismatch`);
+  }
+  const p52To77Ids = Array.from({ length: 26 }, (_, idx) => `P${52 + idx}`);
+  for (const pid of p52To77Ids) {
+    assert(pid in ALL_POSITIONS_TEMPLATES, `Missing template ${pid}`);
+    for (const persp of ["pov", "3rd"] as const) {
+      const [item] = generateScenePrompts(pid, createDefaultCharacterConfig(), persp);
+      assert(item, `Missing compiled prompt for ${pid} (${persp})`);
+      assert(!item.prompt.includes("::::"), `${pid} (${persp}) must not contain ::::`);
+      const tok = countPromptT5Tokens(item.prompt);
+      assert(tok.api_pos_tokens <= 500, `${pid} (${persp}) exceeded 500 pos tokens: ${tok.api_pos_tokens}`);
+      assert(tok.api_neg_tokens <= 512, `${pid} (${persp}) exceeded 512 neg tokens: ${tok.api_neg_tokens}`);
+    }
+  }
+  // Armpit sleeve/jacket stripping (P65)
+  const [p65Item] = generateScenePrompts(
+    "P65",
+    { ...createDefaultCharacterConfig(), outfit_preset: "默认角色原设服装（保留角色自带穿搭）" },
+    "3rd"
+  );
+  const p65Split = splitPromptPosAndNeg(p65Item.prompt);
+  assert(!/\b(jacket|sleeves|bolero)\b/i.test(p65Split.posPrompt), "P65 armpit channel must strip jacket/sleeves/bolero from positive outfit");
+  // P67/P68 3rd-person standing partner Multi-Box alignment
+  for (const kpId of ["P67", "P68"] as const) {
+    const [kpItem] = generateScenePrompts(
+      kpId,
+      { ...createDefaultCharacterConfig(), enable_multi_box: true },
+      "3rd"
+    );
+    assert(kpItem.prompt.includes("[Character 2]"), `${kpId} 3rd Multi-Box must include [Character 2]`);
+    assert(kpItem.prompt.includes("standing, male hips"), `${kpId} 3rd [Character 2] must include 'standing, male hips'`);
+  }
+  // Transparent background cushion/seat stripping on P56/P57/P67/P68/P70
+  for (const cushionPid of ["P56", "P57", "P67", "P68", "P70"] as const) {
+    const [tbItem] = generateScenePrompts(
+      cushionPid,
+      { ...createDefaultCharacterConfig(), pos_transparent_bg: true },
+      "pov"
+    );
+    const tbPos = splitPromptPosAndNeg(tbItem.prompt).posPrompt;
+    assert(
+      !/\b(hands on seat|hands braced on seat|hands gripping cushion)\b/i.test(tbPos),
+      `${cushionPid} transBg must strip indoor seat/cushion hand anchors`
+    );
+  }
+  // Anal channel 3rd Multi-Box target#anal/source#anal, intestinal X-ray, and prolapse unblock (P72..P76)
+  const [p72Mb] = generateScenePrompts(
+    "P72",
+    { ...createDefaultCharacterConfig(), enable_multi_box: true },
+    "3rd"
+  );
+  assert(
+    p72Mb.prompt.includes("target#anal") && p72Mb.prompt.includes("source#anal"),
+    "P72 3rd Multi-Box must bind target#anal and source#anal"
+  );
+  const [p73Xray] = generateScenePrompts(
+    "P73",
+    { ...createDefaultCharacterConfig(), enable_uterus_xray: true },
+    "3rd"
+  );
+  assert(
+    p73Xray.prompt.includes("1.45::intestines::") && p73Xray.prompt.includes("1.4::cum in ass::"),
+    "P73 anal X-ray must emit intestinal cutaway"
+  );
+  const [p72Prolapse] = generateScenePrompts(
+    "P72",
+    { ...createDefaultCharacterConfig(), pos_stage: "🌺 5. 事后宫脱 · 拔出带出子宫口白浊满溢（vaginal prolapse · 宫脱拉丝）" },
+    "pov"
+  );
+  const p72ProlapseSplit = splitPromptPosAndNeg(p72Prolapse.prompt);
+  assert(
+    p72ProlapseSplit.posPrompt.includes("1.5::anal prolapse::") &&
+      !/\banal prolapse\b/i.test(p72ProlapseSplit.negPrompt),
+    "P72 prolapse stage must include anal prolapse in positive and unblock it from negative"
+  );
+  // Anal fingering solo & 3rd Multi-Box (P77)
+  const [p77Solo] = generateScenePrompts(
+    "P77",
+    { ...createDefaultCharacterConfig(), pos_male_mode: "🚫 关闭男方（纯单人 1girl, solo · 保留姿势）" },
+    "pov"
+  );
+  assert(
+    p77Solo.prompt.includes("anal masturbation") && p77Solo.prompt.includes("spreading own ass"),
+    "P77 solo mode must switch to anal masturbation + spreading own ass"
+  );
+
+  // Verify NovelAI live tag autocomplete helpers & CSS/DOM hooks
+  const segWeight = extractTagSegmentAtCursor("1girl, 1.35::long h", 19);
+  assert.equal(segWeight.weightPrefix, "1.35::");
+  assert.equal(segWeight.query, "long h");
+  const appliedWeight = applyTagSuggestionToValue("1girl, 1.35::long h", 19, "long hair");
+  assert.equal(appliedWeight.nextValue, "1girl, 1.35::long hair::, ");
+  const segMultibox = extractTagSegmentAtCursor("[Base Prompt]\n1girl, blue e", 27);
+  assert.equal(segMultibox.query, "blue e");
+  const segHeader = extractTagSegmentAtCursor("[Character 1]\n1girl", 8);
+  assert.equal(segHeader.query, "");
+  assert.equal(isTagQueryEligible("a"), false);
+  assert.equal(isTagQueryEligible("ab"), true);
+  assert.equal(isTagQueryEligible("猫"), true);
+  assert(
+    wbCssSrc.includes(".nai-tag-suggest-popover") && wbCssSrc.includes(".nai-tag-suggest-pill.active"),
+    "workbench.css must define .nai-tag-suggest-popover and .nai-tag-suggest-pill.active styles"
+  );
+
+  // Verify 3-State Global iPhone Wallpaper Mode ('off' | 'canvas_only' | 'lockscreen')
+  assert.deepEqual(
+    parseCanvasSize("横图 1216x832", "🖥️ 横图 1216x832 (标准 Landscape)", "off"),
+    [1216, 832]
+  );
+  assert.deepEqual(
+    parseCanvasSize("横图 1216x832", "🖥️ 横图 1216x832 (标准 Landscape)", "canvas_only"),
+    [640, 1408]
+  );
+  assert.deepEqual(
+    parseCanvasSize("竖图 832x1216", "🔄 自动跟随本幕推荐画布", "lockscreen"),
+    [640, 1408]
+  );
+  assert.equal(
+    estimateNaiAnlas({
+      model: MODEL_V4_5_FULL,
+      width: 640,
+      height: 1408,
+      steps: 28,
+      isOpusFreeEligible: true,
+      vibeCount: 0,
+    }),
+    0,
+    "640x1408 (901,120 px <= 1,048,576) must remain 0 Anlas under Opus Free"
+  );
+
+  // (a) canvas_only preserves prompt text 100% while locking 640x1408 canvas
+  const [ma1Off] = generateScenePrompts("MA1", { ...createDefaultCharacterConfig(), iphone_wallpaper_mode: "off" });
+  const [ma1CanvasOnly] = generateScenePrompts("MA1", {
+    ...createDefaultCharacterConfig(),
+    iphone_wallpaper_mode: "canvas_only",
+  });
+  assert.equal(ma1CanvasOnly.prompt, ma1Off.prompt, "canvas_only mode must not alter compiled prompt");
+  assert(
+    ma1CanvasOnly.canvas.includes("640x1408") && ma1CanvasOnly.subTitle.includes("📱iPhone画布"),
+    "canvas_only mode must set 640x1408 canvas and 📱iPhone画布 badge"
+  );
+
+  // (b) lockscreen on solo scene injects headroom + T5 lockscreen framing & anti-border/UI UC, and stays <= 502 tokens
+  const [ma1Lock] = generateScenePrompts("MA1", {
+    ...createDefaultCharacterConfig(),
+    iphone_wallpaper_mode: "lockscreen",
+  });
+  const ma1LockSplit = splitPromptPosAndNeg(ma1Lock.prompt);
+  assert(
+    ma1LockSplit.posPrompt.includes("1.2::negative space above::") &&
+      ma1LockSplit.posPrompt.includes("1.15::headroom::") &&
+      ma1LockSplit.posPrompt.includes("vertical 9:19.5 lockscreen") &&
+      ma1LockSplit.negPrompt.includes("letterbox") &&
+      ma1LockSplit.negPrompt.includes("status bar"),
+    "Solo lockscreen mode must inject headroom, T5 lockscreen prose, and anti-UI/border UC"
+  );
+  assert(
+    countPromptT5Tokens(ma1Lock.prompt).api_pos_tokens <= 502,
+    "Solo lockscreen prompt must stay within 502 T5 token limit"
+  );
+
+  // (b2) structured solo [Base Prompt] + [Character 1] anchors [Character 1 (0.50, 0.64)] even with single-\n separator
+  const soloMbTransformed = applyIphoneLockscreenTransform(
+    "[Base Prompt]\n1girl, solo, standing, night, city lights, A girl standing at night.\n[Character 1]\ngirl, laffey (azur lane), gentle smile",
+    { enableNegatives: true, enableProse: true }
+  );
+  const soloMbParsed = parseStructuredPrompt(splitPromptPosAndNeg(soloMbTransformed).posPrompt);
+  assert(
+    soloMbParsed.useCoords === true &&
+      soloMbParsed.charCaptions.length === 1 &&
+      Math.abs(soloMbParsed.charCaptions[0].centers[0].x - 0.5) < 1e-6 &&
+      Math.abs(soloMbParsed.charCaptions[0].centers[0].y - 0.64) < 1e-6,
+    "Structured solo [Character 1] lockscreen must anchor at (0.50, 0.64)"
+  );
+
+  // (c) lockscreen on coordinated Multi-Box (PS02: C3 + C2) shifts y down monotonically while keeping <= 490 cap
+  const [ps02Lock] = generateScenePrompts("PS02", {
+    ...createDefaultCharacterConfig(),
+    iphone_wallpaper_mode: "lockscreen",
+  });
+  const ps02LockSplit = splitPromptPosAndNeg(ps02Lock.prompt);
+  const ps02Parsed = parseStructuredPrompt(ps02LockSplit.posPrompt);
+  assert(
+    ps02Parsed.useCoords === true &&
+      ps02Parsed.charCaptions.length === 2 &&
+      ps02Parsed.charCaptions[0].centers[0].y > 0.55 &&
+      ps02Parsed.charCaptions[1].centers[0].y < ps02Parsed.charCaptions[0].centers[0].y &&
+      countPromptT5Tokens(ps02Lock.prompt).api_pos_tokens <= 490,
+    "PS02 lockscreen must shift C3/C2 downward monotonically while staying <= 490 T5 tokens"
+  );
+
+  // (d) lockscreen on un-coordinated 2-person scene (P01 3rd) keeps useCoords=false so 2 characters never stack at (0.50, 0.64)
+  const [p01Lock] = generateScenePrompts(
+    "P01",
+    { ...createDefaultCharacterConfig(), iphone_wallpaper_mode: "lockscreen" },
+    "3rd"
+  );
+  const p01LockSplit = splitPromptPosAndNeg(p01Lock.prompt);
+  const p01Parsed = parseStructuredPrompt(p01LockSplit.posPrompt);
+  assert(
+    p01Parsed.useCoords === false &&
+      p01Parsed.charCaptions.length === 2 &&
+      p01LockSplit.posPrompt.includes("1.2::negative space above::") &&
+      countPromptT5Tokens(p01Lock.prompt).api_pos_tokens <= 486,
+    "Un-coordinated 2-person P01 lockscreen must keep useCoords=false and stay <= 486 T5 tokens"
+  );
+
+  // (e) direct applyIphoneLockscreenTransform idempotency & non-nesting negative guard
+  const manualTransformed = applyIphoneLockscreenTransform(
+    "1girl, landscape, standing, beach, sunset, A girl standing on the beach at sunset., -2::bad anatomy::",
+    { enableNegatives: true, enableProse: true }
+  );
+  assert(
+    !manualTransformed.includes("landscape") &&
+      manualTransformed.includes("1.2::negative space above::") &&
+      manualTransformed.includes("-2::bad anatomy, letterbox, pillarbox") &&
+      applyIphoneLockscreenTransform(manualTransformed, { enableNegatives: true, enableProse: true }) ===
+        manualTransformed,
+    "applyIphoneLockscreenTransform must strip landscape, merge flat -2:: negatives cleanly, and be idempotent"
+  );
+
   console.log(
-    `PASS: Studio 2.0 Verified (${totalPrompts} scene prompts + 120 SF01~SF30 + ${kitchenVerifiedCount} Kitchen KTD01~KTD60/KT01~KT46 [maxPos=${maxKitchenPosTokens}<=500, MultiBox490=${maxMultiBox490PosTokens}<=490] + ${poolVerifiedCount} Pool PLD01~PLD22/PL01~PL11 [maxPos=${maxPoolPosTokens}<=500, PLD18=${maxPld18PosTokens}<=490] + ${specimenVerifiedCount} Specimen CV01~CV07 [maxPos=${maxSpecimenPosTokens}<=500, maxNeg=${maxSpecimenNegTokens}<=512] + ${bathroomVerifiedCount} Bathroom BT01~BT08 [maxPos=${maxBathroomPosTokens}<=500, maxNeg=${maxBathroomNegTokens}<=512] + ${houseworkVerifiedCount} Housework HWD01~HWD15 [maxPos=${maxHouseworkPosTokens}<=500, MultiBox490=${maxHouseworkMultiBoxPosTokens}<=490, maxNeg=${maxHouseworkNegTokens}<=512] + ${photoSubVerifiedCount} PhotoSubstitute PS01~PS04 [maxPos=${maxPhotoSubPosTokens}<=500, PS02=${maxPs02MultiBoxTokens}<=490, maxNeg=${maxPhotoSubNegTokens}<=512] + ${campingVerifiedCount} Camping CP01~CP12 [maxPos=${maxCampingPosTokens}<=500, MultiBox490=${maxCampingMultiBoxPosTokens}<=490, maxNeg=${maxCampingNegTokens}<=512] + ${afdVerifiedCount} AftersexDrip AFD01~AFD15 [maxPos=${maxAfdPosTokens}<=500, maxNeg=${maxAfdNegTokens}<=512] + ${onsenVerifiedCount} OnsenYukata ONS01~ONS55 [maxPos=${maxOnsenPosTokens}<=500, MultiBox490=${maxOnsenMultiBoxPosTokens}<=490, maxNeg=${maxOnsenNegTokens}<=512] + ${onsenSoloSpreadVerifiedCount} OnsenSoloSpread3Stage [maxPos=${maxOnsenSpreadPosTokens}<=500, maxNeg=${maxOnsenSpreadNegTokens}<=512] + ${carVerifiedCount} CarDuo CAR01~CAR20 [maxPos=${maxCarPosTokens}<=500, MultiBox490=${maxCarMultiBoxPosTokens}<=490, maxNeg=${maxCarNegTokens}<=512] + ${carSoloVerifiedCount} CarSolo3Stage CAR21~CAR25 [maxPos=${maxCarSoloPosTokens}<=500, maxNeg=${maxCarSoloNegTokens}<=512] + ${mtsVerifiedCount} Matsuri MTS01~MTS15 [maxPos=${maxMtsPosTokens}<=500, MultiBox490=${maxMtsMultiBoxPosTokens}<=490, maxNeg=${maxMtsNegTokens}<=512] = ${totalPrompts + 120 + kitchenVerifiedCount + poolVerifiedCount + specimenVerifiedCount + bathroomVerifiedCount + houseworkVerifiedCount + photoSubVerifiedCount + campingVerifiedCount + afdVerifiedCount + onsenVerifiedCount + onsenSoloSpreadVerifiedCount + carVerifiedCount + carSoloVerifiedCount + mtsVerifiedCount} total prompts: 83 Positions x2 + MA0~MA11 + 325 Other Actions + 29 3-Stage Solo Spread CG Variations + Free Action, 6 Swimwear Outfits + Scene-Bound Venue Lighting + CV01~CV07 + BT01~BT08 + HWD01~HWD15 + PS01~PS04 + CP01~CP12 + AFD01~AFD15 + ONS01~ONS55 + CAR01~CAR25 + MTS01~MTS15 Locks Verified, T5 32k vocab, Embedded M2 3-Slot Vibe + DPM++ 2M, Persistent Preset Delete, Local+LAN+Remote MCP Bridge Ready, zero Python).`
+    `PASS: Studio 2.0 Verified (${totalPrompts} scene prompts + 120 SF01~SF30 + ${kitchenVerifiedCount} Kitchen KTD01~KTD60/KT01~KT46 [maxPos=${maxKitchenPosTokens}<=500, MultiBox490=${maxMultiBox490PosTokens}<=490] + ${poolVerifiedCount} Pool PLD01~PLD22/PL01~PL11 [maxPos=${maxPoolPosTokens}<=500, PLD18=${maxPld18PosTokens}<=490] + ${specimenVerifiedCount} Specimen CV01~CV07 [maxPos=${maxSpecimenPosTokens}<=500, maxNeg=${maxSpecimenNegTokens}<=512] + ${bathroomVerifiedCount} Bathroom BT01~BT08 [maxPos=${maxBathroomPosTokens}<=500, maxNeg=${maxBathroomNegTokens}<=512] + ${houseworkVerifiedCount} Housework HWD01~HWD15 [maxPos=${maxHouseworkPosTokens}<=500, MultiBox490=${maxHouseworkMultiBoxPosTokens}<=490, maxNeg=${maxHouseworkNegTokens}<=512] + ${photoSubVerifiedCount} PhotoSubstitute PS01~PS04 [maxPos=${maxPhotoSubPosTokens}<=500, PS02=${maxPs02MultiBoxTokens}<=490, maxNeg=${maxPhotoSubNegTokens}<=512] + ${campingVerifiedCount} Camping CP01~CP12 [maxPos=${maxCampingPosTokens}<=500, MultiBox490=${maxCampingMultiBoxPosTokens}<=490, maxNeg=${maxCampingNegTokens}<=512] + ${afdVerifiedCount} AftersexDrip AFD01~AFD15 [maxPos=${maxAfdPosTokens}<=500, maxNeg=${maxAfdNegTokens}<=512] + ${onsenVerifiedCount} OnsenYukata ONS01~ONS55 [maxPos=${maxOnsenPosTokens}<=500, MultiBox490=${maxOnsenMultiBoxPosTokens}<=490, maxNeg=${maxOnsenNegTokens}<=512] + ${onsenSoloSpreadVerifiedCount} OnsenSoloSpread3Stage [maxPos=${maxOnsenSpreadPosTokens}<=500, maxNeg=${maxOnsenSpreadNegTokens}<=512] + ${carVerifiedCount} CarDuo CAR01~CAR20 [maxPos=${maxCarPosTokens}<=500, MultiBox490=${maxCarMultiBoxPosTokens}<=490, maxNeg=${maxCarNegTokens}<=512] + ${carSoloVerifiedCount} CarSolo3Stage CAR21~CAR25 [maxPos=${maxCarSoloPosTokens}<=500, maxNeg=${maxCarSoloNegTokens}<=512] + ${mtsVerifiedCount} Matsuri MTS01~MTS15 [maxPos=${maxMtsPosTokens}<=500, MultiBox490=${maxMtsMultiBoxPosTokens}<=490, maxNeg=${maxMtsNegTokens}<=512] + ${bchVerifiedCount} BeachPicnic BCH01~BCH23 [maxPos=${maxBchPosTokens}<=500, MultiBox490=${maxBchMultiBoxPosTokens}<=490, maxNeg=${maxBchNegTokens}<=512] = ${totalPrompts + 120 + kitchenVerifiedCount + poolVerifiedCount + specimenVerifiedCount + bathroomVerifiedCount + houseworkVerifiedCount + photoSubVerifiedCount + campingVerifiedCount + afdVerifiedCount + onsenVerifiedCount + onsenSoloSpreadVerifiedCount + carVerifiedCount + carSoloVerifiedCount + mtsVerifiedCount + bchVerifiedCount} total prompts: 109 Positions x2 + MA0~MA11 + 348 Other Actions + 33 3-Stage Solo Spread CG Variations + Free Action, 6 Swimwear Outfits + Scene-Bound Venue Lighting + CV01~CV07 + BT01~BT08 + HWD01~HWD15 + PS01~PS04 + CP01~CP12 + AFD01~AFD15 + ONS01~ONS55 + CAR01~CAR25 + MTS01~MTS15 + BCH01~BCH23 Locks Verified, T5 32k vocab, Embedded M2 3-Slot Vibe + DPM++ 2M, Persistent Preset Delete, Local+LAN+Remote MCP Bridge Ready, zero Python).`
   );
 }
 

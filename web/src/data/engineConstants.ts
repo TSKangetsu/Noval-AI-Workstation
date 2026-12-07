@@ -11,8 +11,9 @@ export const BUILTIN_CHARACTERS: Record<string, Record<string, string>> = {
     "canon_top_only": "red open jacket, white top, neckerchief, detached cuffs",
     "canon_bottom_neg": "skirt, pleated skirt",
     "canon_prose": "her canonical red jacket and white outfit",
-    "body_preset": "纤细娇小（原版默认 slender, petite）",
-    "bust_preset": "平胸贫乳（flat chest, small breasts）"
+    "body_preset": "🔄 不指定体型（随角色原设 · 零注入）",
+    "bust_preset": "🔄 不指定胸围（随角色原设 · 零注入）",
+    "skin_preset": "🔄 不指定肤色（随角色原设 · 零注入）"
   },
   "标枪 Javelin（碧蓝航线）": {
     "char_tag": "javelin (azur lane)",
@@ -22,8 +23,9 @@ export const BUILTIN_CHARACTERS: Record<string, Record<string, string>> = {
     "canon_top_only": "serafuku, white crop top, neckerchief, white gloves",
     "canon_bottom_neg": "skirt, pleated skirt, plaid skirt",
     "canon_prose": "her canonical sailor crop top and purple plaid skirt",
-    "body_preset": "纤细娇小（原版默认 slender, petite）",
-    "bust_preset": "默认随角色原设"
+    "body_preset": "🔄 不指定体型（随角色原设 · 零注入）",
+    "bust_preset": "🔄 不指定胸围（随角色原设 · 零注入）",
+    "skin_preset": "🔄 不指定肤色（随角色原设 · 零注入）"
   },
   "绫波 Ayanami（碧蓝航线）": {
     "char_tag": "ayanami (azur lane)",
@@ -33,8 +35,9 @@ export const BUILTIN_CHARACTERS: Record<string, Record<string, string>> = {
     "canon_top_only": "white serafuku, yellow neckerchief, navel cutout, white gloves",
     "canon_bottom_neg": "skirt, pleated skirt",
     "canon_prose": "her canonical white naval uniform and black skirt",
-    "body_preset": "纤细娇小（原版默认 slender, petite）",
-    "bust_preset": "小巧适中（small breasts）"
+    "body_preset": "🔄 不指定体型（随角色原设 · 零注入）",
+    "bust_preset": "🔄 不指定胸围（随角色原设 · 零注入）",
+    "skin_preset": "🔄 不指定肤色（随角色原设 · 零注入）"
   },
   "独角兽 Unicorn（碧蓝航线）": {
     "char_tag": "unicorn (azur lane)",
@@ -44,8 +47,9 @@ export const BUILTIN_CHARACTERS: Record<string, Record<string, string>> = {
     "canon_top_only": "purple capelet, white top, detached sleeves",
     "canon_bottom_neg": "skirt, long skirt",
     "canon_prose": "her canonical white dress and purple capelet",
-    "body_preset": "纤细娇小（原版默认 slender, petite）",
-    "bust_preset": "小巧适中（small breasts）"
+    "body_preset": "🔄 不指定体型（随角色原设 · 零注入）",
+    "bust_preset": "🔄 不指定胸围（随角色原设 · 零注入）",
+    "skin_preset": "🔄 不指定肤色（随角色原设 · 零注入）"
   },
   "天狼星 Sirius（碧蓝航线）": {
     "char_tag": "sirius (azur lane)",
@@ -55,8 +59,9 @@ export const BUILTIN_CHARACTERS: Record<string, Record<string, string>> = {
     "canon_top_only": "maid headdress, maid collar, detached sleeves, white gloves, open clothes",
     "canon_bottom_neg": "skirt, long dress",
     "canon_prose": "her canonical maid outfit",
-    "body_preset": "成熟高挑丰满（tall female, curvy, narrow waist）",
-    "bust_preset": "丰满巨乳（large breasts, cleavage）"
+    "body_preset": "🔄 不指定体型（随角色原设 · 零注入）",
+    "bust_preset": "🔄 不指定胸围（随角色原设 · 零注入）",
+    "skin_preset": "🔄 不指定肤色（随角色原设 · 零注入）"
   },
   "可畏 Formidable（碧蓝航线）": {
     "char_tag": "formidable (azur lane)",
@@ -66,8 +71,9 @@ export const BUILTIN_CHARACTERS: Record<string, Record<string, string>> = {
     "canon_top_only": "gothic lolita, black bodice, frills, maid headdress",
     "canon_bottom_neg": "skirt, long skirt",
     "canon_prose": "her canonical black gothic lolita dress",
-    "body_preset": "丰满肉感微胖（plump, curvy, wide hips, thick thighs）",
-    "bust_preset": "夸张爆乳（huge breasts, heavy breasts）"
+    "body_preset": "🔄 不指定体型（随角色原设 · 零注入）",
+    "bust_preset": "🔄 不指定胸围（随角色原设 · 零注入）",
+    "skin_preset": "🔄 不指定肤色（随角色原设 · 零注入）"
   },
   "流萤 Firefly（崩坏：星穹铁道）": {
     "char_tag": "firefly (honkai: star rail)",
@@ -77,8 +83,9 @@ export const BUILTIN_CHARACTERS: Record<string, Record<string, string>> = {
     "canon_top_only": "jacket, neckerchief, white gloves",
     "canon_bottom_neg": "skirt, green skirt",
     "canon_prose": "her canonical jacket and green dress",
-    "body_preset": "匀称修长少女（slender, narrow waist, long legs）",
-    "bust_preset": "饱满中等（medium breasts）"
+    "body_preset": "🔄 不指定体型（随角色原设 · 零注入）",
+    "bust_preset": "🔄 不指定胸围（随角色原设 · 零注入）",
+    "skin_preset": "🔄 不指定肤色（随角色原设 · 零注入）"
   },
   "银狼 Silver Wolf（崩坏：星穹铁道）": {
     "char_tag": "silver wolf (honkai: star rail)",
@@ -88,8 +95,9 @@ export const BUILTIN_CHARACTERS: Record<string, Record<string, string>> = {
     "canon_top_only": "crop jacket, black crop top, fingerless gloves",
     "canon_bottom_neg": "shorts, denim shorts",
     "canon_prose": "her canonical crop jacket and shorts",
-    "body_preset": "纤细娇小（原版默认 slender, petite）",
-    "bust_preset": "小巧适中（small breasts）"
+    "body_preset": "🔄 不指定体型（随角色原设 · 零注入）",
+    "bust_preset": "🔄 不指定胸围（随角色原设 · 零注入）",
+    "skin_preset": "🔄 不指定肤色（随角色原设 · 零注入）"
   },
   "芙莉莲 Frieren（葬送的芙莉莲）": {
     "char_tag": "frieren",
@@ -99,8 +107,9 @@ export const BUILTIN_CHARACTERS: Record<string, Record<string, string>> = {
     "canon_top_only": "white capelet, white jacket, gold trim",
     "canon_bottom_neg": "skirt, white skirt",
     "canon_prose": "her canonical white mage capelet and skirt",
-    "body_preset": "纤细娇小（原版默认 slender, petite）",
-    "bust_preset": "平胸贫乳（flat chest, small breasts）"
+    "body_preset": "🔄 不指定体型（随角色原设 · 零注入）",
+    "bust_preset": "🔄 不指定胸围（随角色原设 · 零注入）",
+    "skin_preset": "🔄 不指定肤色（随角色原设 · 零注入）"
   },
   "初音未来 Hatsune Miku": {
     "char_tag": "hatsune miku",
@@ -110,8 +119,9 @@ export const BUILTIN_CHARACTERS: Record<string, Record<string, string>> = {
     "canon_top_only": "sleeveless grey shirt, cyan necktie, detached sleeves",
     "canon_bottom_neg": "skirt, pleated skirt",
     "canon_prose": "her canonical sleeveless shirt, cyan tie, and pleated skirt",
-    "body_preset": "匀称修长少女（slender, narrow waist, long legs）",
-    "bust_preset": "小巧适中（small breasts）"
+    "body_preset": "🔄 不指定体型（随角色原设 · 零注入）",
+    "bust_preset": "🔄 不指定胸围（随角色原设 · 零注入）",
+    "skin_preset": "🔄 不指定肤色（随角色原设 · 零注入）"
   },
   "原创角色 OC（无需作品Tag · 用额外常驻Tag定义外貌）": {
     "char_tag": "original",
@@ -121,8 +131,9 @@ export const BUILTIN_CHARACTERS: Record<string, Record<string, string>> = {
     "canon_top_only": "frilled blouse, ribbon",
     "canon_bottom_neg": "skirt, pleated skirt",
     "canon_prose": "her frilled blouse and pleated skirt",
-    "body_preset": "纤细娇小（原版默认 slender, petite）",
-    "bust_preset": "小巧适中（small breasts）"
+    "body_preset": "🔄 不指定体型（随角色原设 · 零注入）",
+    "bust_preset": "🔄 不指定胸围（随角色原设 · 零注入）",
+    "skin_preset": "🔄 不指定肤色（随角色原设 · 零注入）"
   }
 };
 
@@ -134,9 +145,9 @@ export const BUNDLED_CUSTOM_PRESETS: Record<string, Record<string, unknown>> = {
     "eng_name": "Javelin",
     "canon_neg_tags": "neckerchief, serafuku, plaid, gloves, crown, tiara, hair crown, cat ears, animal ears, heterochromia, yellow button, brooch, wristband, bracelet",
     "extra_char_tags": "",
-    "body_preset": "纤柔嫩骨·精致锁骨双向防折痕少女（Slim-Tender · 无腹褶无肋骨）",
-    "bust_preset": "小巧适中（small breasts）",
-    "skin_preset": "自然暖透肤（原版默认）",
+    "body_preset": "🔄 不指定体型（随角色原设 · 零注入）",
+    "bust_preset": "🔄 不指定胸围（随角色原设 · 零注入）",
+    "skin_preset": "🔄 不指定肤色（随角色原设 · 零注入）",
     "outfit_preset": "🎽 滑肩宽松白背心 + 深蓝运动短裤（露锁骨居家休闲 · 解扣拨档）",
     "outfit_state_mode": "🔄 智能适配穿脱（原设/裙装自动撩裙拨内裤 · 单件上衣自动真空）",
     "custom_outfit_tags": "",
@@ -179,9 +190,9 @@ export const BUNDLED_CUSTOM_PRESETS: Record<string, Record<string, unknown>> = {
     "eng_name": "hood",
     "canon_neg_tags": "cape, capelet, blue jacket, blue sleeves, fur trim, ascot, jabot, cravat, gold trim, frills, white gloves",
     "extra_char_tags": "",
-    "body_preset": "匀称修长少女（slender, narrow waist, long legs）",
-    "bust_preset": "饱满中等（medium breasts）",
-    "skin_preset": "自然暖透肤（原版默认）",
+    "body_preset": "🔄 不指定体型（随角色原设 · 零注入）",
+    "bust_preset": "🔄 不指定胸围（随角色原设 · 零注入）",
+    "skin_preset": "🔄 不指定肤色（随角色原设 · 零注入）",
     "outfit_preset": "自定义穿搭（使用下方自定义穿搭框）",
     "outfit_state_mode": "🔄 智能适配穿脱（原设/裙装自动撩裙拨内裤 · 单件上衣自动真空）",
     "custom_outfit_tags": "1.45::reverse bunnysuit::, playboy bunny, bunny ears, white collar, bowtie, black bolero, black sleeves, highleg, black pantyhose, rating:explicit, nsfw, uncensored",
@@ -218,6 +229,10 @@ export const BUNDLED_CUSTOM_PRESETS: Record<string, Record<string, unknown>> = {
 };
 
 export const BODY_PRESETS: Record<string, [string, string]> = {
+  "🔄 不指定体型（随角色原设 · 零注入）": [
+    "",
+    ""
+  ],
   "纤细娇小（原版默认 slender, petite）": [
     "slender, petite",
     "plump, thick thighs"
@@ -249,6 +264,10 @@ export const BODY_PRESETS: Record<string, [string, string]> = {
 };
 
 export const BUST_PRESETS: Record<string, [string, string]> = {
+  "🔄 不指定胸围（随角色原设 · 零注入）": [
+    "",
+    ""
+  ],
   "默认随角色原设": [
     "",
     ""
@@ -276,6 +295,7 @@ export const BUST_PRESETS: Record<string, [string, string]> = {
 };
 
 export const SKIN_PRESETS: Record<string, string> = {
+  "🔄 不指定肤色（随角色原设 · 零注入）": "",
   "自然暖透肤（原版默认）": "",
   "雪白瓷肌（pale skin, fair skin）": "pale skin, fair skin",
   "健康小麦日晒肌（tan, dark skin）": "tan, dark-skinned female",
@@ -510,6 +530,166 @@ export const OUTFIT_PRESETS: Record<string, Record<string, string>> = {
     "kind": "preset",
     "bottom_type": "swimsuit"
   },
+  "👘 日式温泉旅馆碎花浴衣（Ryokan Floral Yukata · 腰带款）": {
+    "design_tags": "1.55::yukata::, traditional japanese floral cotton yukata, neatly folded collar, wide obi sash tied at waist",
+    "state_tags": "yukata parted, skirt lift, lower yukata hem parted open",
+    "sleep_extra": "disheveled yukata, loosened obi",
+    "prose": "her parted floral ryokan yukata",
+    "intact_prose": "a floral cotton ryokan yukata tied with a wide obi sash",
+    "allow_canon": "0",
+    "kind": "preset",
+    "bottom_type": "skirt"
+  },
+  "🎆 夏日祭典轻薄棉浴衣（Summer Matsuri Yukata · 兵儿带蝴蝶结）": {
+    "design_tags": "1.55::yukata::, summer festival floral cotton yukata, light breathable fabric, soft heko obi bow at waist",
+    "state_tags": "yukata parted, skirt lift, yukata hem lifted",
+    "sleep_extra": "disheveled yukata, loosened heko obi",
+    "prose": "her lifted summer festival yukata",
+    "intact_prose": "a lightweight summer festival floral yukata with a soft heko obi bow",
+    "allow_canon": "0",
+    "kind": "preset",
+    "bottom_type": "skirt"
+  },
+  "🧥 温泉旅馆羽织外套 + 浴衣（Ryokan Haori Over Yukata）": {
+    "design_tags": "1.5::haori::, cozy dark-plum ryokan haori jacket, worn over cream floral 1.55::yukata::, red obi sash",
+    "state_tags": "yukata parted, skirt lift, lower yukata hem lifted",
+    "sleep_extra": "disheveled haori and yukata, loosened obi",
+    "prose": "her parted ryokan yukata beneath a dark-plum haori",
+    "intact_prose": "a dark-plum ryokan haori jacket worn over a cream floral yukata",
+    "allow_canon": "0",
+    "kind": "preset",
+    "bottom_type": "skirt"
+  },
+  "🛁 纯白浴巾裹胸（White Bath Towel Wrap）": {
+    "design_tags": "1.55::bath towel::, white cotton bath towel wrapped around torso, strapless towel wrap",
+    "state_tags": "towel lift, towel parted, loosened bath towel",
+    "sleep_extra": "loosened bath towel",
+    "prose": "her loosened white bath towel",
+    "intact_prose": "a white cotton bath towel wrapped neatly around her torso",
+    "allow_canon": "0",
+    "kind": "preset",
+    "bottom_type": "none"
+  },
+  "🧖‍♀️ 纯白华夫格系带浴袍（Plush Waffle-Knit Bathrobe）": {
+    "design_tags": "1.55::bathrobe::, plush white waffle-knit bathrobe, shawl collar, belted waist tie",
+    "state_tags": "open bathrobe, bathrobe parted, clothes lift",
+    "sleep_extra": "disheveled bathrobe, untied robe belt",
+    "prose": "her parted white waffle-knit bathrobe",
+    "intact_prose": "a plush white waffle-knit bathrobe belted at the waist",
+    "allow_canon": "0",
+    "kind": "preset",
+    "bottom_type": "skirt"
+  },
+  "🍳 经典纯白荷叶边裸围裙（Classic White Frilly Naked Apron）": {
+    "design_tags": "1.6::naked apron::, white frilly cotton apron, ruffled shoulder straps, back waist bow, nothing underneath",
+    "state_tags": "apron lift, apron aside",
+    "sleep_extra": "disheveled apron, untied apron strings",
+    "prose": "her lifted white frilly naked apron",
+    "intact_prose": "only a classic white frilly cotton apron with a back bow",
+    "allow_canon": "0",
+    "kind": "preset",
+    "bottom_type": "none"
+  },
+  "🎀 绀白露肩荷叶边女仆装（Navy & White Cold-Shoulder Maid Dress）": {
+    "design_tags": "1.55::maid::, navy-blue and white cold-shoulder maid dress, white ruffled bodice, navy collar bowtie with blue gem, waist corset, white frilly maid headdress",
+    "state_tags": "clothes lift, skirt lift, panties aside",
+    "sleep_extra": "disheveled maid dress",
+    "prose": "her lifted navy-and-white maid dress",
+    "intact_prose": "a navy-and-white cold-shoulder maid dress with a frilly headdress",
+    "allow_canon": "0",
+    "kind": "preset",
+    "bottom_type": "skirt"
+  },
+  "💼 职场OL白衬衫 + 修身包臀铅笔裙（Office Blouse & Pencil Miniskirt）": {
+    "design_tags": "white collared office blouse, tucked-in shirt, 1.5::pencil skirt::, fitted charcoal-black office miniskirt",
+    "state_tags": "clothes lift, skirt lift, panties aside",
+    "sleep_extra": "disheveled office clothes",
+    "prose": "her lifted office pencil miniskirt",
+    "intact_prose": "a tucked-in white office blouse and fitted pencil miniskirt",
+    "allow_canon": "0",
+    "kind": "preset",
+    "bottom_type": "skirt"
+  },
+  "🧥 优雅米色长款风衣 + 衬衫短裙（Beige Trench Coat & Skirt）": {
+    "design_tags": "1.55::trench coat::, classic beige double-breasted trench coat, white collared blouse, dark miniskirt",
+    "state_tags": "open coat, skirt lift, panties aside",
+    "sleep_extra": "disheveled trench coat",
+    "prose": "her open beige trench coat and lifted miniskirt",
+    "intact_prose": "a classic beige trench coat over a white blouse and dark miniskirt",
+    "allow_canon": "0",
+    "kind": "preset",
+    "bottom_type": "skirt"
+  },
+  "🥂 午夜蓝缎面高开叉挂脖礼服（Midnight-Blue Satin Slit Evening Dress）": {
+    "design_tags": "1.55::evening dress::, sleek midnight-blue satin halter dress, high side slit, backless formal gown",
+    "state_tags": "skirt lift, dress slit parted, panties aside",
+    "sleep_extra": "disheveled evening dress",
+    "prose": "her parted midnight-blue satin evening dress",
+    "intact_prose": "a sleek midnight-blue satin halter evening dress with a high side slit",
+    "allow_canon": "0",
+    "kind": "preset",
+    "bottom_type": "skirt"
+  },
+  "👗 清纯纯白无袖夏日连衣裙（Sleeveless White Summer Sundress）": {
+    "design_tags": "1.55::sundress::, breezy sleeveless white cotton summer dress, fitted bodice, flared knee-length skirt",
+    "state_tags": "clothes lift, skirt lift, panties aside",
+    "sleep_extra": "disheveled sundress",
+    "prose": "her lifted sleeveless white summer sundress",
+    "intact_prose": "a breezy sleeveless white cotton summer sundress",
+    "allow_canon": "0",
+    "kind": "preset",
+    "bottom_type": "skirt"
+  },
+  "🧶 露背高领纯白针织毛衣 + 短裙（Backless White Turtleneck Sweater & Skirt）": {
+    "design_tags": "1.5::backless sweater::, white ribbed turtleneck knit sweater, open bare back, dark pleated miniskirt",
+    "state_tags": "clothes lift, skirt lift, panties aside",
+    "sleep_extra": "disheveled sweater and skirt",
+    "prose": "her backless white knit sweater and lifted miniskirt",
+    "intact_prose": "a backless white ribbed turtleneck sweater and dark pleated miniskirt",
+    "allow_canon": "0",
+    "kind": "preset",
+    "bottom_type": "skirt"
+  },
+  "🧣 修身针织连衣裙（Fitted Knit Sweater Dress）": {
+    "design_tags": "1.5::sweater dress::, fitted cream-grey ribbed knit dress, cozy knit texture, short flared hem",
+    "state_tags": "clothes lift, skirt lift, panties aside",
+    "sleep_extra": "disheveled knit dress",
+    "prose": "her lifted ribbed knit sweater dress",
+    "intact_prose": "a fitted ribbed knit sweater dress",
+    "allow_canon": "0",
+    "kind": "preset",
+    "bottom_type": "skirt"
+  },
+  "🏫 学院针织开衫 + 衬衫格纹百褶裙（Preppy Cardigan & Pleated Miniskirt）": {
+    "design_tags": "buttoned navy knit cardigan, white collared blouse underneath, plaid pleated miniskirt",
+    "state_tags": "clothes lift, skirt lift, panties aside",
+    "sleep_extra": "disheveled cardigan and skirt",
+    "prose": "her navy knit cardigan and lifted plaid miniskirt",
+    "intact_prose": "a navy knit cardigan over a white blouse and plaid pleated miniskirt",
+    "allow_canon": "0",
+    "kind": "preset",
+    "bottom_type": "skirt"
+  },
+  "🏕️ 户外露营格子法兰绒衬衫 + 牛仔热裤（Camp Plaid Flannel & Denim Shorts）": {
+    "design_tags": "plaid flannel camp shirt, white ribbed tank top underneath, blue denim micro-shorts",
+    "state_tags": "unbuttoned, open shorts, panties aside",
+    "sleep_extra": "disheveled flannel shirt and shorts",
+    "prose": "her plaid flannel camp shirt and unbuttoned denim shorts",
+    "intact_prose": "a plaid flannel camp shirt over a white tank top and denim shorts",
+    "allow_canon": "0",
+    "kind": "preset",
+    "bottom_type": "shorts"
+  },
+  "🧥 慵懒宽松连帽卫衣（Oversized Pastel Hoodie · 下衣失踪）": {
+    "design_tags": "1.55::hoodie::, oversized pastel-lavender pullover hoodie, hood down, loose drawstring sleeves",
+    "state_tags": "clothes lift, bottomless, no panties",
+    "sleep_extra": "disheveled oversized hoodie",
+    "prose": "her lifted oversized pastel hoodie",
+    "intact_prose": "an oversized pastel-lavender pullover hoodie",
+    "allow_canon": "0",
+    "kind": "preset",
+    "bottom_type": "none"
+  },
   "自定义穿搭（使用下方自定义穿搭框）": {
     "design_tags": "",
     "state_tags": "",
@@ -668,6 +848,22 @@ export const STYLE_PRESETS: Record<string, [string, string]> = {
     "0.52::artist:mikozin::, 0.42::artist:kani bonara::, 0.42::artist:nanawo (7nanawo)::, 0.42::artist:horosuke::, gradient eyes, no text, 1.15::cel shading::, anime coloring, lineart",
     "realistic, photorealistic, 3d, figure, faux figurine, painterly, oil painting (medium), impasto, visible brushstrokes, rough sketch, crosshatching, thick outlines, bold lineart, monochrome, greyscale, comic, manga, speech bubble, text, watermark, signature, username, blurry, lowres"
   ],
+  "🌈💧 极彩棱镜透明水彩fuzichoco混融（mikozin 0.48 + kani 0.40 + hori 0.34 + gotyou 0.30 + fuzichoco 0.60）": [
+    "0.48::artist:mikozin::, 0.40::artist:kani bonara::, 0.34::artist:hori (hori no su)::, 0.30::artist:gotyou::, 0.60::artist:fuzichoco::, 1.32::watercolor (medium)::, transparent watercolor, wet-on-wet, 0.95::watercolor splatter::, colored lineart, fine lineart, 1.2::iridescent::, 1.18::vibrant colors::, 1.15::colorful::, rainbow gradient, chromatic aberration, gradient eyes, sparkling dust, luminous, no text",
+    "long face, pointy chin, sharp chin, wide face, wide-set eyes, oil painting (medium), impasto, thick outlines, bold lineart, cel shading, flat color, glossy plastic, 3d render, dark, gloomy, muted colors, muddy colors, realistic, photorealistic, 3d, figure, monochrome, greyscale, comic, manga, blush stickers, glowing eyes, empty eyes, asymmetrical eyes, uneven eyes, retro artstyle, blurry, lowres, watermark, signature, text"
+  ],
+  "🖋️🌑 浓黑粗线·强侧光深纵深圆萌赛璐璐（mikozin + kani biimu + hori + gotyou + doshimash0 + ciloranko）": [
+    "0.50::artist:mikozin::, 0.40::artist:kani biimu::, 0.36::artist:hori (hori no su)::, 0.32::artist:gotyou::, 0.48::artist:doshimash0::, 0.40::artist:ciloranko::, round face, 1.45::thick outlines::, 1.38::bold lineart::, 1.3::black outlines::, dark lineart, crisp ink outlines, 1.25::cel shading::, anime coloring, 1.45::sidelighting::, directional lighting, 1.45::ambient occlusion::, 1.45::deep shadows::, 1.4::high contrast::, 1.35::chiaroscuro::, 1.4::depth of field::, 1.3::blurry background::, bokeh, dramatic shadows, rich saturation, no text",
+    "colored lineart, brown lineart, thin lineart, fine lineart, faint lineart, lineless, no lineart, pointy chin, sharp chin, long face, front lighting, flat lighting, flat color, flat shading, simple shading, low contrast, washed out, pastel colors, pale colors, overexposed, bright shadows, shallow depth, painterly, oil painting (medium), watercolor (medium), impasto, visible brushstrokes, rough sketch, realistic, photorealistic, 3d, figure, faux figurine, monochrome, greyscale, watermark, signature, text, lowres"
+  ],
+  "🖋️✨ 浓黑粗线·稳态金字塔侧光圆萌赛璐璐（V2 稳态降噪 · 减细线拔河 · V5 High 推荐）": [
+    "0.52::artist:mikozin::, 0.44::artist:kani biimu::, 0.36::artist:hori (hori no su)::, 0.32::artist:gotyou::, 0.46::artist:doshimash0::, 0.25::artist:ciloranko::, round face, 1.42::thick outlines::, 1.35::bold lineart::, 1.25::black outlines::, dark lineart, crisp ink outlines, 1.2::cel shading::, anime coloring, 1.28::sidelighting::, directional lighting, 1.22::ambient occlusion::, 1.18::deep shadows::, 1.18::high contrast::, chiaroscuro, 1.25::depth of field::, blurry background, bokeh, dramatic shadows, rich saturation, no text",
+    "colored lineart, brown lineart, thin lineart, fine lineart, faint lineart, lineless, no lineart, pointy chin, sharp chin, long face, front lighting, flat lighting, flat color, flat shading, simple shading, low contrast, washed out, pastel colors, pale colors, overexposed, bright shadows, shallow depth, painterly, oil painting (medium), watercolor (medium), impasto, visible brushstrokes, rough sketch, realistic, photorealistic, 3d, figure, faux figurine, monochrome, greyscale, watermark, signature, text, lowres"
+  ],
+  "🌅✨ 强逆光高光比环光·狭长魅眼熟女风（mako + jo shin ogi + ohisashiburi + honyara-san + shexyo）": [
+    "0.62::artist:mako (makoda)::, 0.52::artist:jo shin ogi::, 0.48::artist:ohisashiburi::, 0.38::artist:honyara-san::, 0.36::artist:shexyo::, colored lineart, thin lineart, clean lineart, cel shading, 1.35::high contrast::, 1.3::deep shadows::, 1.22::chiaroscuro::, 1.22::ambient occlusion::, 1.35::glossy highlights::, 1.3::shiny skin::, 1.3::rim lighting::, 1.25::backlighting::, 1.25::sunlight::, sharp highlights, warm lighting, no text",
+    "thick outlines, bold lineart, black outlines, chibi, loli, low contrast, flat lighting, washed out, pale colors, muted colors, flat shading, painterly, oil painting (medium), watercolor (medium), impasto, visible brushstrokes, rough sketch, crosshatching, monochrome, greyscale, comic, manga, speech bubble, realistic, photorealistic, 3d, figure, faux figurine, text, watermark, signature, username, blurry, lowres"
+  ],
   "🌿 安定中度萌化淡画风（shouu-kun 0.56 + mikozin 0.40 + gotyou 0.38）": [
     "0.40::artist:mikozin::, 0.56::artist:shouu-kun::, 0.38::artist:gotyou::, clean lineart, soft shading, pastel colors, light colors, no text",
     "oversaturated, neon colors, high contrast, harsh shadows, thick outlines, bold lineart, cel shading, flat color, realistic, photorealistic, 3d, figure, faux figurine, painterly, oil painting (medium), impasto, visible brushstrokes, crosshatching, monochrome, greyscale, comic, manga, speech bubble, text, watermark, signature, username, blurry, lowres"
@@ -707,6 +903,10 @@ export const STYLE_PRESETS: Record<string, [string, string]> = {
   "真实展示底座手办棚拍风（带圆形亚克力底座 Stand · 半哑光版）": [
     "1.9::figure::, 1.6::faux figurine::, 1.35::photo (medium)::, 1.25::realistic::, 1.2::3d::, display stand, miniature, photo background, depth of field, bokeh, studio lighting, rim lighting, subsurface scattering, painted pvc texture, glossy highlights",
     "doll joints, ball-jointed doll, figma, action figure, flat color, cel shading, lineart, sketch, watercolor (medium), pen (medium), monochrome, comic, 2d, floating heart, sweatdrop"
+  ],
+  "🎎 极简原味 PVC 手办风（7词零权重 · 暖透半哑光推荐）": [
+    "figure, faux figurine, 3d, photo (medium), studio lighting, subsurface scattering, display stand",
+    "doll joints, ball-jointed doll, 2d, lineart, cel shading, flat color, sketch, blurry, lowres"
   ],
   "原生大颗粒 16-bit 像素游戏 CG 风（C5 推荐 · 小画布直出 + 3x 硬邻近方块放大）": [
     "3.6::pixel art::, 2.8::pixelated::, 2.2::8-bit::, 16-bit, 2.0::dithering::, sprite, retro game, dot art, blocky pixels, jagged lines, hard edges, warm lighting",
@@ -791,6 +991,29 @@ export const LIGHTING_PRESETS: Record<string, LightingPresetEntry> = {
       "hazy",
     ],
   },
+  "🎬✨ 剧场版动画强逆光辉光 · 高反差硬影纯白轮廓光（Cinematic Anime Rim & Bloom）": {
+    code: "cinematic_anime_rim_bloom",
+    light_axis: "backlit",
+    tags: "1.35::dramatic lighting::, 1.3::high contrast::, 1.35::rim lighting::, 1.25::backlighting::, 1.2::bloom::, soft glow, light leaks, hard shadows, sharp highlights, glossy highlights, cinematic anime compositing, lens flare",
+    prose:
+      "High-contrast cinematic anime compositing lighting with crisp pure-white rim highlights and soft optical bloom along hair and clothing edges against deep dramatic shadows, adapting naturally to the scene's ambient color temperature.",
+    badge: "🎬✨剧场版逆光辉光",
+    strip_head_lighting: true,
+    unblock_neg: [
+      "bloom",
+      "lens flare",
+      "high contrast",
+      "harsh shadows",
+      "harsh shadow",
+      "dark",
+      "dim lighting",
+      "glossy highlights",
+      "overexposed",
+      "blown out",
+      "light spots",
+    ],
+    extra_neg: "flat lighting, low contrast, washed out, overcast",
+  },
   "☀️💧 正面清亮直打光 · 亮白瓷桃水光肌 + 纯白高光（Front-Lit Luminous Skin）": {
     code: "front_luminous_wet",
     light_axis: "front_lit",
@@ -800,7 +1023,7 @@ export const LIGHTING_PRESETS: Record<string, LightingPresetEntry> = {
     badge: "☀️💧正面水光直打",
     strip_head_lighting: true,
     inline_counterweight:
-      "-0.95::backlighting, sun glare, lens flare, shade, dark, dim lighting, partially shaded face, silhouette, harsh shadows, underexposed::, -0.6::purple skin, blue skin, grey skin, tan, dark skin, dull colors, matte skin::",
+      "-0.95::backlighting, sun glare, lens flare, shade, dark, dim lighting, partially shaded face, silhouette, harsh shadows, underexposed::, -0.6::purple skin, blue skin, grey skin, dull colors, matte skin::",
     unblock_neg: [
       "3d",
       "photorealistic",
@@ -812,6 +1035,7 @@ export const LIGHTING_PRESETS: Record<string, LightingPresetEntry> = {
       "light spots",
       "wet clothes",
       "glossy highlights",
+      "front lighting",
     ],
   },
   "☀️ 窗边过曝白昼侧逆光 · 暖金轮廓柔光（Window Sidelight & Golden Rim）": {
@@ -819,7 +1043,7 @@ export const LIGHTING_PRESETS: Record<string, LightingPresetEntry> = {
     light_axis: "side_lit",
     tags: "1.35::backlighting::, 1.3::sidelighting::, 1.25::sunlight::, overexposure, depth of field, blurry background",
     prose:
-      "Intense overexposed white daylight casts a crisp warm golden-white rim light along her slender waist and fingers while bathing her creamy porcelain skin and airy translucent hair in soft diffused light.",
+      "Intense overexposed white daylight casts a crisp warm golden-white rim light along her waist and fingers while bathing her skin and airy translucent hair in soft diffused light.",
     badge: "☀️窗边暖金侧逆光",
     strip_head_lighting: true,
     unblock_neg: ["overexposed", "blown out", "depth of field", "blurry", "soft focus", "out of focus", "hazy"],
@@ -869,7 +1093,7 @@ export const LIGHTING_PRESETS: Record<string, LightingPresetEntry> = {
     code: "milky_peach_3tier_cel",
     tags: "cel shading, anime coloring, lineart, 1.15::backlighting::, 1.18::shiny skin::",
     prose:
-      "Crisp anime cel hair and clean lineart paired with slim, delicate proportions and smooth three-tier milky-peach skin shading: gentle warm peach primary shadow across the neck and slim torso turns, deep cocoa chin cast occlusion, and subtle dusty-rose secondary hollows nestled neatly inside the collarbone depressions, shoulder-arm creases, and bent hip-and-knee joints, accented by soft satin glow cushions and tiny pinprick white specular dots along the shoulders and thighs, with cool ice-blue shadows across pale fabric folds.",
+      "Crisp anime cel hair and clean lineart paired with smooth three-tier milky-peach skin shading: gentle warm peach primary shadow across the neck and torso turns, deep cocoa chin cast occlusion, and subtle dusty-rose secondary hollows nestled neatly inside the collarbone depressions, shoulder-arm creases, and bent hip-and-knee joints, accented by soft satin glow cushions and tiny pinprick white specular dots along the shoulders and thighs, with cool ice-blue shadows across pale fabric folds.",
     badge: "🍑✨三阶奶桃柔影",
     strip_head_lighting: true,
     strip_style_tags: [
@@ -1564,7 +1788,7 @@ export const MULTI_ANGLE_TEMPLATES: Record<string, { title: string; canvas: stri
     "force_nsfw": true,
     "unlock_belly": false,
     "builtin_xray": false,
-    "extra_neg": "peace sign, v, holding own penis, grabbing penis, hand on hip, hand on thigh, arm at side, arms at sides, extra penis, duplicate penis, two penises, extra hands, extra fingers, 3 hands, huge penis, large penis, oversized penis, thick penis, hyper penis, monster penis, giant penis, huge testicles, large testicles, 1boy, male, otoko no ko, crossdressing, yaoi, flat chest, male chest, pectorals, covering crotch, covering pussy, censor, mosaic censoring, bar censor, x-ray, cross-section, uterus, pregnant, stomach bulge",
+    "extra_neg": "peace sign, v, holding own penis, grabbing penis, hand on hip, hand on thigh, arm at side, arms at sides, extra penis, duplicate penis, two penises, extra hands, extra fingers, 3 hands, huge penis, large penis, oversized penis, thick penis, hyper penis, monster penis, giant penis, huge testicles, large testicles, 1boy, male, otoko no ko, crossdressing, yaoi, male chest, pectorals, covering crotch, covering pussy, censor, mosaic censoring, bar censor, x-ray, cross-section, uterus, pregnant, stomach bulge",
     "default_expr_tags": "1.3::smug::, playful cheerful expression, one eye slightly narrowed, blush"
   },
   "MA8": {
@@ -1678,6 +1902,10 @@ export const POS_CATEGORIES: string[] = [
   "7. 外部部位·胸足腿手系",
   "8. 柔韧进阶·展示系",
   "9. 手部爱抚·指技前戏系",
+  "12. 足部·足交踩踏奉仕系",
+  "13. 胸部·乳交夹持进阶系",
+  "14. 腋下·膝窝·特化夹持系",
+  "15. 后庭·菊穴肛交特化系",
   "10. 触手缠缚·苗床产卵系",
   "11. 异形虫巢·节肢异虫系"
 ];
@@ -1987,6 +2215,162 @@ export const ALL_POSITIONS_CHAPTERS: Array<{ id: string; title: string; category
     "id": "P51",
     "title": "P51 · 背后抱腿大开脚正面指交展示位 (Cradled M-Spread Fingering)",
     "category": "9. 手部爱抚·指技前戏系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P52",
+    "title": "P52 · 侧颊鼓包斜含口交特写 (Cheek-Bulge Oral)",
+    "category": "6. 口部·上半身特写系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P53",
+    "title": "P53 · 吐舌仰视舔舐竿身玉袋奉仕 (Shaft & Testicle Lick)",
+    "category": "6. 口部·上半身特写系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P54",
+    "title": "P54 · 仰颈咽喉隆起深喉按头特写 (Deepthroat & Throat Bulge)",
+    "category": "6. 口部·上半身特写系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P55",
+    "title": "P55 · 蹲姿扶腿仰视口部奉仕位 (Squatting Thigh-Braced Oral)",
+    "category": "6. 口部·上半身特写系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P56",
+    "title": "P56 · 单足弓踩踏俯视奉仕位 (Single-Foot Step & Arch Press)",
+    "category": "12. 足部·足交踩踏奉仕系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P57",
+    "title": "P57 · 仰躺高抬双足夹持足交位 (Supine Raised-Feet Footjob)",
+    "category": "12. 足部·足交踩踏奉仕系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P58",
+    "title": "P58 · 俯卧屈膝反伸双脚底足交位 (Prone Rear-Sole Footjob)",
+    "category": "12. 足部·足交踩踏奉仕系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P59",
+    "title": "P59 · 交叠翘腿足尖挑弄特写位 (Crossed-Leg Toe-Tip Tease)",
+    "category": "12. 足部·足交踩踏奉仕系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P60",
+    "title": "P60 · 俯身双手捧脚包覆深夹足交位 (Hands-Assisted Foot Wrap)",
+    "category": "12. 足部·足交踩踏奉仕系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P61",
+    "title": "P61 · 拢胸夹持同步吐舌含头乳交位 (Paizuri + Glans Lick)",
+    "category": "13. 胸部·乳交夹持进阶系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P62",
+    "title": "P62 · 跨骑俯压上位乳交位 (Straddling Cowgirl Paizuri)",
+    "category": "13. 胸部·乳交夹持进阶系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P63",
+    "title": "P63 · 仰卧拢胸被动推乳夹持位 (Supine Cleavage Press)",
+    "category": "13. 胸部·乳交夹持进阶系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P64",
+    "title": "P64 · 双臂托底深谷埋没乳交位 (Arms-Under-Breasts Deep Paizuri)",
+    "category": "13. 胸部·乳交夹持进阶系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P65",
+    "title": "P65 · 贴身下压单侧腋窝夹持奉仕位 (Clamped Armpit Press)",
+    "category": "14. 腋下·膝窝·特化夹持系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P66",
+    "title": "P66 · 仰卧双手抱头腋窝夹持奉仕位 (Supine Hands-Behind-Head Armpit)",
+    "category": "14. 腋下·膝窝·特化夹持系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P67",
+    "title": "P67 · 仰躺高抬屈膝勾挂膝窝夹持位 (Supine Raised Knee-Pit Clamp)",
+    "category": "14. 腋下·膝窝·特化夹持系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P68",
+    "title": "P68 · 仰靠单腿高搭肩头膝窝顶压位 (Single-Leg Shoulder Knee-Pit Press)",
+    "category": "14. 腋下·膝窝·特化夹持系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P69",
+    "title": "P69 · 双手捧发缠绕发丝奉仕位 (Silky Hair-Wrap / Hairjob)",
+    "category": "14. 腋下·膝窝·特化夹持系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P70",
+    "title": "P70 · 仰卧贴腹肚脐腹沟磨擦位 (Supine Belly & Navel Frottage)",
+    "category": "14. 腋下·膝窝·特化夹持系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P71",
+    "title": "P71 · 侧卧并腿大腿夹缝紧贴磨擦位 (Side-Lying Pressed-Thighs Sumata)",
+    "category": "14. 腋下·膝窝·特化夹持系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P72",
+    "title": "P72 · 四肢跪趴双手掰臀后庭贯通位 (All-Fours Spread-Ass Rear Anal)",
+    "category": "15. 后庭·菊穴肛交特化系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P73",
+    "title": "P73 · 仰卧抱腿高抬臀正面菊穴贯通位 (Legs-Up Folded Frontal Anal)",
+    "category": "15. 后庭·菊穴肛交特化系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P74",
+    "title": "P74 · 背向蹲踞自掰双臀反向骑乘肛交位 (Reverse Squatting Spread-Glute Anal)",
+    "category": "15. 后庭·菊穴肛交特化系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P75",
+    "title": "P75 · 侧卧抬单腿汤匙后庭深插位 (Side-Lying Leg-Lift Spooning Anal)",
+    "category": "15. 后庭·菊穴肛交特化系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P76",
+    "title": "P76 · 完全俯卧并腿夹臀紧致后庭位 (Flat Prone Squeezed-Glutes Anal)",
+    "category": "15. 后庭·菊穴肛交特化系",
+    "actor_type": "AllPos"
+  },
+  {
+    "id": "P77",
+    "title": "P77 · 跪趴塌腰后庭指交与菊穴前戏位 (All-Fours Anal Fingering & Tease)",
+    "category": "15. 后庭·菊穴肛交特化系",
     "actor_type": "AllPos"
   },
   {
@@ -2380,7 +2764,7 @@ export const ALL_POSITIONS_TEMPLATES: Record<string, { id: string; title: string
     "pose_3rd": "side three-quarter rear view, 1.3::all fours::, kneeling, arched lower back, looking back at viewer",
     "prose_core": "on all fours with an arched lower back while looking back over her shoulder",
     "pov_visibility": "rear_no_face",
-    "prose_pov": "on all fours facing away, showing the back of her head, bare slender back, and raised hips from above"
+    "prose_pov": "on all fours facing away, showing the back of her head, bare back, and raised hips from above"
   },
   "P18": {
     "id": "P18",
@@ -2404,7 +2788,7 @@ export const ALL_POSITIONS_TEMPLATES: Record<string, { id: string; title: string
     "pose_3rd": "side three-quarter view, 1.35::lying on stomach::, flat prone posture, head resting on arms, looking at viewer",
     "prose_core": "lying flat on her stomach with her head turned back toward the viewer",
     "pov_visibility": "rear_no_face",
-    "prose_pov": "lying flat on her stomach facing away, showing the back of her head and bare slender back from above"
+    "prose_pov": "lying flat on her stomach facing away, showing the back of her head and bare back from above"
   },
   "P20": {
     "id": "P20",
@@ -2429,7 +2813,7 @@ export const ALL_POSITIONS_TEMPLATES: Record<string, { id: string; title: string
     "pose_3rd": "three-quarter rear view, standing, 1.35::bent over::, torso leaned forward, one heel slightly raised, looking back",
     "prose_core": "standing bent forward with hands braced ahead while looking back over her shoulder",
     "pov_visibility": "rear_no_face",
-    "prose_pov": "standing bent forward with hands braced ahead facing away, showing the back of her head and bare slender back"
+    "prose_pov": "standing bent forward with hands braced ahead facing away, showing the back of her head and bare back"
   },
   "P22": {
     "id": "P22",
@@ -2522,7 +2906,7 @@ export const ALL_POSITIONS_TEMPLATES: Record<string, { id: string; title: string
     "pose_3rd": "frontal view through glass, standing, 1.4::against glass::, palms and flattened chest pressed against clear windowpane, fogged glass, looking at viewer",
     "prose_core": "standing with both palms and chest pressed flat against a clear glass pane",
     "pov_visibility": "rear_no_face",
-    "prose_pov": "standing facing away with both palms pressed against the glass window in front of her, showing the back of her head and bare slender back"
+    "prose_pov": "standing facing away with both palms pressed against the glass window in front of her, showing the back of her head and bare back"
   },
   "P30": {
     "id": "P30",
@@ -2779,6 +3163,352 @@ export const ALL_POSITIONS_TEMPLATES: Record<string, { id: string; title: string
     "prose_core": "cradled from behind under both knees with her legs held wide open facing forward",
     "pov_visibility": "top_down_over_shoulder",
     "prose_pov": "suspended high above the floor against the standing viewer's chest seen from directly above over the top of her head, looking down along her torso and wide M-spread legs"
+  },
+  "P52": {
+    "id": "P52",
+    "title": "P52 · 侧颊鼓包斜含口交特写 (Cheek-Bulge Oral)",
+    "category": "6. 口部·上半身特写系",
+    "channel": "oral_cheek",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.35::from above::, close-up, upper body, kneeling, head tilt, three-quarter view, 1.45::cheek bulge::, hollowed cheek, hands on another's thighs, hands away from shaft, sideways glance, looking up at viewer",
+    "pose_3rd": "three-quarter close-up, upper body, kneeling, head angled sideways, 1.45::cheek bulge::, hands resting on thighs, sideways glance, looking at viewer",
+    "prose_core": "kneeling up close with her head angled slightly sideways so one soft cheek bulges visibly while keeping both hands flat on thighs",
+    "pov_visibility": "front_face_visible",
+    "extra_pov_neg": "extra hands, extra arms, 3 hands, hands on penis, vaginal, insertion",
+    "extra_3rd_neg": "pov, first-person, extra hands, extra arms, 3 hands, hands on penis, vaginal, insertion"
+  },
+  "P53": {
+    "id": "P53",
+    "title": "P53 · 吐舌仰视舔舐竿身玉袋奉仕 (Shaft & Testicle Lick)",
+    "category": "6. 口部·上半身特写系",
+    "channel": "oral_lick",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.35::from above::, close-up, upper body, kneeling, head tilted, hands on another's thighs, hands away from shaft, looking up at viewer",
+    "pose_3rd": "three-quarter high angle, close-up, kneeling, leaning in, hands braced on knees, looking up",
+    "prose_core": "kneeling close and extending her flat wet tongue to lick upward along the underside from base toward tip while gazing up",
+    "pov_visibility": "front_face_visible",
+    "extra_pov_neg": "lips sealed around penis, deepthroat, penis in mouth, extra hands, 3 hands, vaginal, insertion",
+    "extra_3rd_neg": "pov, first-person, lips sealed around penis, deepthroat, penis in mouth, extra hands, 3 hands, vaginal, insertion"
+  },
+  "P54": {
+    "id": "P54",
+    "title": "P54 · 仰颈咽喉隆起深喉按头特写 (Deepthroat & Throat Bulge)",
+    "category": "6. 口部·上半身特写系",
+    "channel": "oral_deep",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.35::from above::, close-up, upper body, kneeling, head tilted back, exposed neck, 1.45::throat bulge::, hands on head, holding wrists, teary eyes, looking up at viewer",
+    "pose_3rd": "side three-quarter close-up, kneeling, head tilted back, arched neck, 1.45::throat bulge::, hands on hair, holding wrists, teary eyes",
+    "prose_core": "kneeling with her chin tilted back and slender throat visibly bulging from deep oral service while gripping wrists",
+    "pov_visibility": "front_face_visible",
+    "extra_pov_neg": "extra hands, extra arms, 3 arms, vaginal, insertion",
+    "extra_3rd_neg": "pov, first-person, extra hands, extra arms, 3 arms, vaginal, insertion"
+  },
+  "P55": {
+    "id": "P55",
+    "title": "P55 · 蹲姿扶腿仰视口部奉仕位 (Squatting Thigh-Braced Oral)",
+    "category": "6. 口部·上半身特写系",
+    "channel": "oral",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.4::from above::, steep high angle, cowboy shot, deep squat, squatting, knees together, hands braced on knees, 1.35::looking up::, looking at viewer",
+    "pose_3rd": "three-quarter high angle, full body, squatting low, knees bent together, hands resting on knees, leaning forward, looking up",
+    "prose_core": "crouching in a low squat with both hands braced neatly on her knees while gazing steeply upward",
+    "pov_visibility": "front_face_visible",
+    "extra_pov_neg": "extra hands, extra arms, 3 legs, extra legs, vaginal, insertion",
+    "extra_3rd_neg": "pov, first-person, extra hands, extra arms, 3 legs, extra legs, vaginal, insertion"
+  },
+  "P56": {
+    "id": "P56",
+    "title": "P56 · 单足弓踩踏俯视奉仕位 (Single-Foot Step & Arch Press)",
+    "category": "12. 足部·足交踩踏奉仕系",
+    "channel": "foot_single",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.4::from below::, low angle, 1.45::foot focus::, foreshortening, sitting, one leg extended forward, 1.4::stepping on penis::, arched foot, flexing toes, hands on seat, looking down at viewer",
+    "pose_3rd": "low-angle three-quarter shot, sitting upright, one leg extended forward, arched sole pressing down, hands braced on seat, looking down",
+    "prose_core": "sitting above and extending one arched foot forward in steep perspective to press her soft sole firmly down while gazing downward",
+    "pov_visibility": "front_face_visible",
+    "extra_pov_neg": "soles together, both feet on penis, 3 legs, extra legs, extra feet, 6 toes, extra toes, fused toes, bad feet, vaginal, insertion",
+    "extra_3rd_neg": "pov, soles together, both feet on penis, 3 legs, extra legs, extra feet, 6 toes, extra toes, fused toes, bad feet, vaginal, insertion"
+  },
+  "P57": {
+    "id": "P57",
+    "title": "P57 · 仰躺高抬双足夹持足交位 (Supine Raised-Feet Footjob)",
+    "category": "12. 足部·足交踩踏奉仕系",
+    "channel": "foot",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "reclining on back, lying on back, 1.35::legs up::, raised feet, 1.4::foot focus::, foreshortening, curled toes, hands gripping cushion, looking between legs, looking at viewer",
+    "pose_3rd": "three-quarter view, lying on back, legs raised forward, soles pressed together at ankle height, looking at viewer",
+    "prose_core": "lying on her back with both legs lifted forward so her soft soles and curled toes press together while peeking past her ankles",
+    "pov_visibility": "front_face_visible",
+    "extra_pov_neg": "upside-down, inverted, head at bottom, 3 legs, extra legs, extra feet, 6 toes, extra toes, fused toes, bad feet, vaginal, insertion",
+    "extra_3rd_neg": "upside-down, inverted, head at bottom, 3 legs, extra legs, extra feet, 6 toes, extra toes, fused toes, bad feet, vaginal, insertion"
+  },
+  "P58": {
+    "id": "P58",
+    "title": "P58 · 俯卧屈膝反伸双脚底足交位 (Prone Rear-Sole Footjob)",
+    "category": "12. 足部·足交踩踏奉仕系",
+    "channel": "foot",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.45::pov::, 1.4::from above::, high angle, symmetrical rear view, 1.5::from behind::, 1.35::back::, 1.35::facing away::, lying on stomach, prone, thighs together, bent knees, calves raised vertically, soles facing viewer, heels below, toes pointing up, back of head, bare back, spine",
+    "pose_3rd": "rear three-quarter view, high angle, lying on stomach, prone, thighs together, bent knees, calves raised vertically, soles facing partner, heels below, toes pointing up, propped on elbows, looking back over shoulder",
+    "prose_core": "lying prone on her stomach with both thighs together and knees bent upward so her two soles press snugly together while glancing back",
+    "pov_visibility": "rear_no_face",
+    "prose_pov": "lying prone on her stomach facing away with both thighs together and knees bent symmetrically upward so her two soles press snugly together below her arched back",
+    "extra_pov_neg": "inverted feet, backwards feet, twisted legs, 3 legs, 6 toes, vaginal, insertion, anal",
+    "extra_3rd_neg": "inverted feet, backwards feet, asymmetric legs, 3 legs, extra legs, extra feet, twisted legs, 6 toes, extra toes, fused toes, bad feet, shoes, high heels, vaginal, insertion, anal"
+  },
+  "P59": {
+    "id": "P59",
+    "title": "P59 · 交叠翘腿足尖挑弄特写位 (Crossed-Leg Toe-Tip Tease)",
+    "category": "12. 足部·足交踩踏奉仕系",
+    "channel": "foot_single",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "low angle, sitting, crossed legs, leg over leg, 1.4::foot focus::, foreshortening, 1.4::toes::, curled toes, teasing tip with toes, hands resting on lap, looking down at viewer",
+    "pose_3rd": "three-quarter view, sitting, crossed legs, one foot extended forward, flexing toes, hands on lap, looking at viewer",
+    "prose_core": "sitting with one leg crossed over the other and extending her foot forward so her delicate flexing toes tease the tip",
+    "pov_visibility": "front_face_visible",
+    "extra_pov_neg": "soles together, both feet on penis, 3 legs, extra legs, extra feet, 6 toes, extra toes, fused toes, bad feet, vaginal, insertion",
+    "extra_3rd_neg": "pov, soles together, both feet on penis, 3 legs, extra legs, extra feet, 6 toes, extra toes, fused toes, bad feet, vaginal, insertion"
+  },
+  "P60": {
+    "id": "P60",
+    "title": "P60 · 俯身双手捧脚包覆深夹足交位 (Hands-Assisted Foot Wrap)",
+    "category": "12. 足部·足交踩踏奉仕系",
+    "channel": "foot",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.35::from above::, high angle, sitting, leaning forward, 1.4::holding own feet::, both hands cupping insteps, pressing soles together, 1.35::foot focus::, looking up at viewer",
+    "pose_3rd": "three-quarter close shot, sitting, leaning forward, 1.35::holding own feet::, hands on insteps, soles pressed together, looking at viewer",
+    "prose_core": "sitting leaned forward and cupping the outsides of both feet with her hands to wrap her soft arches snugly together",
+    "pov_visibility": "front_face_visible",
+    "extra_pov_neg": "extra hands, extra arms, 3 hands, 3 legs, extra legs, 6 toes, extra toes, fused toes, bad feet, vaginal, insertion",
+    "extra_3rd_neg": "pov, extra hands, extra arms, 3 hands, 3 legs, extra legs, 6 toes, extra toes, fused toes, bad feet, vaginal, insertion"
+  },
+  "P61": {
+    "id": "P61",
+    "title": "P61 · 拢胸夹持同步吐舌含头乳交位 (Paizuri + Glans Lick)",
+    "category": "13. 胸部·乳交夹持进阶系",
+    "channel": "paizuri_oral",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.35::from above::, close-up, upper body, kneeling, leaning forward, head lowered slightly, looking up at viewer",
+    "pose_3rd": "three-quarter high-angle close-up, kneeling, leaning forward, arms pressed inward, head lowered toward cleavage, looking at viewer",
+    "prose_core": "kneeling and pressing both soft breasts snugly inward while extending her wet pink tongue onto the emerging tip and gazing up",
+    "pov_visibility": "front_face_visible",
+    "extra_pov_neg": "extra hands, extra arms, 3 hands, deepthroat, lips sealed around shaft, vaginal, insertion",
+    "extra_3rd_neg": "pov, extra hands, extra arms, 3 hands, deepthroat, lips sealed around shaft, vaginal, insertion"
+  },
+  "P62": {
+    "id": "P62",
+    "title": "P62 · 跨骑俯压上位乳交位 (Straddling Cowgirl Paizuri)",
+    "category": "13. 胸部·乳交夹持进阶系",
+    "channel": "chest",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.4::from below::, low angle, close cowboy shot, 1.35::straddling::, girl on top, kneeling over waist, leaning forward, pressing breasts down, looking down at viewer",
+    "pose_3rd": "low-angle three-quarter cowboy shot, straddling over partner's waist, leaning forward, pressing cleavage down, looking down",
+    "prose_core": "straddling from above and leaning forward to press her squeezed cleavage firmly downward while looking down",
+    "pov_visibility": "front_face_visible",
+    "extra_pov_neg": "vaginal, vaginal penetration, insertion, anal, extra hands, 3 arms",
+    "extra_3rd_neg": "pov, vaginal, vaginal penetration, insertion, anal, extra hands, 3 arms"
+  },
+  "P63": {
+    "id": "P63",
+    "title": "P63 · 仰卧拢胸被动推乳夹持位 (Supine Cleavage Press)",
+    "category": "13. 胸部·乳交夹持进阶系",
+    "channel": "chest",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.35::from above::, high angle, close-up, lying on back, reclining, arms pressed inward, arched chest, looking up at viewer",
+    "pose_3rd": "three-quarter high angle, lying on back, partner straddling ribcage, arms pressed inward around cleavage, looking at viewer",
+    "prose_core": "lying on her back with her chest arched upward and both arms pressed inward to hold her cleavage snugly together",
+    "pov_visibility": "front_face_visible",
+    "extra_pov_neg": "upside-down, inverted, head at bottom, vaginal, insertion, extra arms, 3 hands",
+    "extra_3rd_neg": "upside-down, inverted, head at bottom, vaginal, insertion, extra arms, 3 hands"
+  },
+  "P64": {
+    "id": "P64",
+    "title": "P64 · 双臂托底深谷埋没乳交位 (Arms-Under-Breasts Deep Paizuri)",
+    "category": "13. 胸部·乳交夹持进阶系",
+    "channel": "chest",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.35::from above::, close-up, upper body, kneeling, 1.4::arms under breasts::, crossed forearms lifting chest, deep cleavage, looking up at viewer",
+    "pose_3rd": "three-quarter close-up, kneeling upright, forearms crossed under chest, lifted cleavage, looking at viewer",
+    "prose_core": "kneeling up close with her forearms crossed beneath her chest to lift and press a deep cleavage channel upward",
+    "pov_visibility": "front_face_visible",
+    "extra_pov_neg": "vaginal, insertion, extra arms, extra hands, 3 arms",
+    "extra_3rd_neg": "pov, vaginal, insertion, extra arms, extra hands, 3 arms"
+  },
+  "P65": {
+    "id": "P65",
+    "title": "P65 · 贴身下压单侧腋窝夹持奉仕位 (Clamped Armpit Press)",
+    "category": "14. 腋下·膝窝·特化夹持系",
+    "channel": "armpit",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.35::from above::, close-up, upper body, kneeling, bare shoulders, bare arms, sleeveless, upper arm pressed against sideboob, elbow bent at side, hand on own chest, head tilted, looking at viewer",
+    "pose_3rd": "three-quarter close-up, upper body, kneeling beside partner, bare shoulders, bare arms, sleeveless, upper arm pressed against sideboob, elbow bent at side, hand on own chest, partner standing at side, head tilted, looking at viewer",
+    "prose_core": "kneeling close with her bare upper arm pressed firmly down against the side of her breast to clamp snugly through her smooth glistening armpit hollow",
+    "pov_visibility": "front_face_visible",
+    "extra_pov_neg": "arm up, arm raised overhead, hand behind head, floating penis, sleeves, long sleeves, black sleeves, detached sleeves, bolero, jacket, armpit hair, extra arms, 3 arms, paizuri, breasts squeezed together, fellatio, vaginal",
+    "extra_3rd_neg": "pov, arm up, arm raised overhead, hand behind head, floating penis, sleeves, long sleeves, black sleeves, detached sleeves, bolero, jacket, armpit hair, extra arms, 3 arms, paizuri, breasts squeezed together, fellatio, vaginal"
+  },
+  "P66": {
+    "id": "P66",
+    "title": "P66 · 仰卧双手抱头腋窝夹持奉仕位 (Supine Hands-Behind-Head Armpit)",
+    "category": "14. 腋下·膝窝·特化夹持系",
+    "channel": "armpit",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.35::from above::, high angle, close cowboy shot, lying on back, arms behind head, bent elbows, bare shoulders, bare armpits, sleeveless, upper arm pressed against sideboob, looking up at viewer",
+    "pose_3rd": "three-quarter high angle, lying on back, hands laced behind head, bare underarms, upper arm pressed against sideboob, looking at viewer",
+    "prose_core": "lying on her back with her hands laced behind her head and bare underarm clamping tightly along the side of her chest",
+    "pov_visibility": "front_face_visible",
+    "extra_pov_neg": "upside-down, inverted, head at bottom, floating penis, sleeves, long sleeves, black sleeves, bolero, jacket, armpit hair, extra arms, 3 arms, paizuri, vaginal, insertion",
+    "extra_3rd_neg": "upside-down, inverted, head at bottom, floating penis, sleeves, long sleeves, black sleeves, bolero, jacket, armpit hair, extra arms, 3 arms, paizuri, vaginal, insertion"
+  },
+  "P67": {
+    "id": "P67",
+    "title": "P67 · 仰躺高抬屈膝勾挂膝窝夹持位 (Supine Raised Knee-Pit Clamp)",
+    "category": "14. 腋下·膝窝·特化夹持系",
+    "channel": "knee_pit",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.35::from above::, cowboy shot, lying on back, hips low, 1.55::legs raised::, 1.6::bent knees::, knees together in air, calves folded against hamstrings, hands gripping cushion, 1.45::leg focus::, knee focus, looking at viewer",
+    "pose_3rd": "three-quarter side view, cowboy shot, lying on back, hips down, 1.55::legs raised::, 1.6::bent knees::, knees together in air, calves folded against hamstrings, partner standing at knee height, hands gripping cushion, 1.45::leg focus::, knee focus, looking at viewer",
+    "prose_core": "lying on her back with her hips resting low while lifting both legs and folding her calves tightly against her hamstrings to clamp squarely inside the warm hollow behind her bent knees",
+    "pov_visibility": "front_face_visible",
+    "extra_pov_neg": "upside-down, inverted, head at bottom, vaginal, insertion, anal, sumata, thigh sex, penis between thighs, penis under butt, footjob, soles together, feet on penis, 3 legs",
+    "extra_3rd_neg": "pov, upside-down, inverted, head at bottom, vaginal, vaginal penetration, insertion, anal, sumata, thigh sex, penis between thighs, penis under butt, footjob, soles together, feet on penis, shoes, high heels, 3 legs, extra legs"
+  },
+  "P68": {
+    "id": "P68",
+    "title": "P68 · 仰靠单腿高搭肩头膝窝顶压位 (Single-Leg Shoulder Knee-Pit Press)",
+    "category": "14. 腋下·膝窝·特化夹持系",
+    "channel": "knee_pit",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.35::from above::, cowboy shot, reclining on back, hips low, hands gripping cushion, 1.6::one leg up::, single ankle raised high, other leg bent aside, 1.65::bent knee::, 1.55::knee focus::, leg focus, looking at viewer",
+    "pose_3rd": "three-quarter view, cowboy shot, reclining on back, hips low, hands gripping cushion, 1.6::one leg up::, ankle on partner's shoulder, other leg bent aside, 1.65::bent knee::, partner standing at knee height, 1.55::knee focus::, leg focus, looking at viewer",
+    "prose_core": "reclining on her back with her hips low and hands away from her legs while propping one ankle high against shoulder level so the back of her raised bent knee presses squarely around his shaft",
+    "pov_visibility": "front_face_visible",
+    "extra_pov_neg": "hands on shin, holding leg, handjob, upside-down, head at bottom, vaginal, insertion, anal, sumata, thigh sex, penis at groin, penis between thighs, footjob, 3 legs",
+    "extra_3rd_neg": "pov, hands on leg, hands on shin, holding leg, handjob, upside-down, inverted, head at bottom, vaginal, vaginal penetration, insertion, anal, sumata, thigh sex, penis at groin, penis between thighs, footjob, soles on penis, shoes, high heels, 3 legs, extra legs"
+  },
+  "P69": {
+    "id": "P69",
+    "title": "P69 · 双手捧发缠绕发丝奉仕位 (Silky Hair-Wrap / Hairjob)",
+    "category": "14. 腋下·膝窝·特化夹持系",
+    "channel": "hairjob",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.35::from above::, close-up, upper body, kneeling, leaning in, 1.5::hands in frame::, 1.5::both hands holding own hair::, fingers gripping hair around shaft, head tilted close, looking up at viewer",
+    "pose_3rd": "three-quarter high-angle close-up, kneeling, leaning close, 1.45::hands in frame::, 1.45::both hands holding own hair::, fingers gripping hair around shaft, hair near cheek, looking at viewer",
+    "prose_core": "kneeling up close and visibly using both delicate hands in front of her chest to hold and wrap thick silky locks of her own hair snugly beside her blushing cheek",
+    "pov_visibility": "front_face_visible",
+    "extra_pov_neg": "pov hands, male hands, hands out of frame, arms at sides, arms behind back, prehensile hair, hands-free, extra hands, extra arms, 3 hands, fellatio, penis in mouth, paizuri, vaginal, insertion",
+    "extra_3rd_neg": "pov, hands out of frame, arms at sides, arms behind back, prehensile hair, hands-free, extra hands, extra arms, 3 hands, fellatio, penis in mouth, paizuri, vaginal, insertion"
+  },
+  "P70": {
+    "id": "P70",
+    "title": "P70 · 仰卧贴腹肚脐腹沟磨擦位 (Supine Belly & Navel Frottage)",
+    "category": "14. 腋下·膝窝·特化夹持系",
+    "channel": "belly_rub",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.35::from above::, high angle, reclining, lying on back, knees slightly bent, thighs closed, hands gripping cushion, arched waist, 1.45::bare stomach::, 1.4::navel::, looking up at viewer",
+    "pose_3rd": "three-quarter high angle, lying on back, thighs closed, hands gripping sheet, arched lower abdomen, 1.45::bare stomach::, 1.4::navel::, looking at viewer",
+    "prose_core": "lying on her back with her thighs closed and bare abdomen arched upward in smooth pelvic frottage against her taut stomach and navel",
+    "pov_visibility": "front_face_visible",
+    "extra_pov_neg": "upside-down, inverted, head at bottom, legs at top, vaginal, vaginal penetration, insertion, anal, spread pussy, pussy, paizuri",
+    "extra_3rd_neg": "upside-down, inverted, head at bottom, legs at top, vaginal, vaginal penetration, insertion, anal, spread pussy, pussy, paizuri"
+  },
+  "P71": {
+    "id": "P71",
+    "title": "P71 · 侧卧并腿大腿夹缝紧贴磨擦位 (Side-Lying Pressed-Thighs Sumata)",
+    "category": "14. 腋下·膝窝·特化夹持系",
+    "channel": "thigh",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.35::from above::, close cowboy shot, 1.4::lying on side::, curled knees, 1.4::thighs together::, squeezed inner thighs, head resting on arm, looking at viewer",
+    "pose_3rd": "three-quarter view, 1.4::lying on side::, curled knees, 1.4::thighs together::, tightly pressed thighs, head on arm, looking back at viewer",
+    "prose_core": "lying on her side with curled knees and inner thighs pressed tightly together while glancing toward the viewer",
+    "pov_visibility": "front_face_visible",
+    "extra_pov_neg": "vaginal penetration, anal penetration, spread legs, wide knees, 3 legs, extra legs",
+    "extra_3rd_neg": "pov, vaginal penetration, anal penetration, spread legs, wide knees, 3 legs, extra legs"
+  },
+  "P72": {
+    "id": "P72",
+    "title": "P72 · 四肢跪趴双手掰臀后庭贯通位 (All-Fours Spread-Ass Rear Anal)",
+    "category": "15. 后庭·菊穴肛交特化系",
+    "channel": "anal",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.45::pov::, 1.35::from above::, high angle, close cowboy shot, 1.5::from behind::, 1.35::back::, 1.35::facing away::, 1.35::all fours::, kneeling, deep arched back, raised hips, 1.45::ass focus::, 1.45::spreading another's ass::, hands on ass, unobstructed bare ass, clothes aside, back of head, bare back, spine",
+    "pose_3rd": "rear three-quarter shot, 1.35::all fours::, kneeling, deep arched back, raised hips, 1.45::ass focus::, partner hands spreading glutes, unobstructed bare ass, clothes aside, looking back over shoulder",
+    "prose_core": "kneeling on all fours with her spine deeply arched while her bare glutes are parted wide for rear anal entry above her untouched front folds",
+    "pov_visibility": "rear_no_face",
+    "prose_pov": "kneeling on all fours facing away with her back deeply arched and bare glutes parted wide above her untouched front folds, showing the back of her head and bare spine",
+    "extra_pov_neg": "leotard between butt, covered anus, blood, stains, vaginal, double penetration, 2 penises",
+    "extra_3rd_neg": "leotard between butt, thong over anus, covered anus, blood, red spots, stains, vaginal, vaginal penetration, double penetration, 2 penises, extra hands, 3 arms"
+  },
+  "P73": {
+    "id": "P73",
+    "title": "P73 · 仰卧抱腿高抬臀正面菊穴贯通位 (Legs-Up Folded Frontal Anal)",
+    "category": "15. 后庭·菊穴肛交特化系",
+    "channel": "anal",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.35::from above::, high angle, reclining, lying on back, 1.45::legs up::, knees pulled to chest, elevated hips, tilted pelvis, grabbing own thighs, looking at viewer",
+    "pose_3rd": "three-quarter high angle, lying on back, 1.45::legs up::, knees held wide toward chest, tilted pelvis exposing rear entrance below, looking at viewer",
+    "prose_core": "lying on her back pulling both legs high with her pelvis tilted upward for deep entry into her lower anal entrance directly beneath her untouched front folds",
+    "pov_visibility": "front_face_visible",
+    "prose_pov": "lying on her back pulling both legs high with her pelvis tilted upward to expose her lower anal entrance directly beneath her untouched front folds",
+    "extra_pov_neg": "upside-down, inverted, head at bottom, legs at top, vaginal, vaginal penetration, double penetration, 2 penises",
+    "extra_3rd_neg": "upside-down, inverted, head at bottom, legs at top, vaginal, vaginal penetration, double penetration, 2 penises"
+  },
+  "P74": {
+    "id": "P74",
+    "title": "P74 · 背向蹲踞自掰双臀反向骑乘肛交位 (Reverse Squatting Spread-Glute Anal)",
+    "category": "15. 后庭·菊穴肛交特化系",
+    "channel": "anal",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.45::pov::, 1.35::from below::, low angle, 1.5::from behind::, 1.35::back::, 1.35::facing away::, 1.4::squatting::, girl on top, reverse straddle, knees wide, 1.45::spreading own ass::, hands on own ass, unobstructed bare ass, clothes aside, ass focus, back of head, bare back, spine",
+    "pose_3rd": "rear low angle, 1.4::squatting::, girl on top, reverse cowgirl, knees wide, 1.45::spreading own ass::, hands on own ass, unobstructed bare ass, clothes aside, looking back over shoulder",
+    "prose_core": "squatting in reverse straddle while reaching both hands back to part her own glutes wide for deep rear anal riding",
+    "pov_visibility": "rear_no_face",
+    "prose_pov": "squatting overhead facing away in reverse straddle while reaching both hands back to part her own glutes wide, showing the back of her head and bare spine",
+    "extra_pov_neg": "leotard between butt, covered anus, vaginal, double penetration, 2 penises",
+    "extra_3rd_neg": "leotard between butt, thong over anus, covered anus, vaginal, vaginal penetration, double penetration, 2 penises, extra hands, extra arms, 3 arms"
+  },
+  "P75": {
+    "id": "P75",
+    "title": "P75 · 侧卧抬单腿汤匙后庭深插位 (Side-Lying Leg-Lift Spooning Anal)",
+    "category": "15. 后庭·菊穴肛交特化系",
+    "channel": "anal",
+    "canvas": "横图 1216x832",
+    "canvas_pov": "竖图 832x1216",
+    "pose_pov": "close cowboy shot, lying on side, spooning, 1.4::one leg raised::, holding raised thigh, 1.4::ass focus::, arched waist, looking back at viewer",
+    "pose_3rd": "three-quarter view, lying on side, spooning from behind, 1.4::one leg raised::, open hip, 1.4::ass focus::, head on arm, looking back at viewer",
+    "prose_core": "lying on her side in a close spooning embrace with her upper leg lifted high to expose her rear entrance while glancing back",
+    "pov_visibility": "front_face_visible",
+    "extra_pov_neg": "vaginal, vaginal penetration, double penetration, 2 penises, 3 legs, extra legs",
+    "extra_3rd_neg": "pov, vaginal, vaginal penetration, double penetration, 2 penises, 3 legs, extra legs"
+  },
+  "P76": {
+    "id": "P76",
+    "title": "P76 · 完全俯卧并腿夹臀紧致后庭位 (Flat Prone Squeezed-Glutes Anal)",
+    "category": "15. 后庭·菊穴肛交特化系",
+    "channel": "anal",
+    "canvas": "横图 1216x832",
+    "canvas_pov": "竖图 832x1216",
+    "pose_pov": "1.45::pov::, 1.35::from above::, high angle, close cowboy shot, 1.5::from behind::, 1.35::back::, 1.35::facing away::, 1.4::lying on stomach::, flat prone, legs together, squeezed glutes, 1.45::ass focus::, back of head, bare back, spine",
+    "pose_3rd": "side-rear three-quarter view, 1.4::lying on stomach::, flat prone, legs close together, squeezed glutes, 1.45::ass focus::, arms folded under chest, looking back",
+    "prose_core": "lying flat on her stomach with her legs held together and glutes pressed tautly around deep rear anal entry",
+    "pov_visibility": "rear_no_face",
+    "prose_pov": "lying flat on her stomach facing away with her legs pressed together and taut glutes raised slightly, showing the back of her head and bare spine",
+    "extra_pov_neg": "vaginal, vaginal penetration, double penetration, 2 penises, spread legs, wide knees",
+    "extra_3rd_neg": "vaginal, vaginal penetration, double penetration, 2 penises, spread legs, wide knees"
+  },
+  "P77": {
+    "id": "P77",
+    "title": "P77 · 跪趴塌腰后庭指交与菊穴前戏位 (All-Fours Anal Fingering & Tease)",
+    "category": "15. 后庭·菊穴肛交特化系",
+    "channel": "anal_fingering",
+    "canvas": "竖图 832x1216",
+    "pose_pov": "1.45::pov::, 1.35::from above::, high angle, close cowboy shot, 1.5::from behind::, 1.35::back::, 1.35::facing away::, chest down, hips high, 1.4::top-down bottom-up::, 1.45::ass focus::, spreading another's ass, unobstructed bare ass, clothes aside, back of head, bare back, spine",
+    "pose_3rd": "rear three-quarter shot, chest down, hips raised high, 1.4::top-down bottom-up::, 1.45::ass focus::, spreading glutes, unobstructed bare ass, clothes aside, looking back over shoulder",
+    "prose_core": "kneeling chest-down with her hips raised high while fingers part her glutes and tease deeply into her rear entrance",
+    "pov_visibility": "rear_no_face",
+    "prose_pov": "kneeling chest-down facing away with her hips raised high and glutes parted wide above her untouched front folds, showing the back of her head and bare spine",
+    "extra_pov_neg": "covered anus, vaginal, penis, dildo",
+    "extra_3rd_neg": "leotard between butt, thong over anus, covered anus, vaginal, vaginal penetration, penis, phallus, dildo, extra hands, 3 arms"
   },
   "TN01": {
     "id": "TN01",
@@ -3439,11 +4169,18 @@ export const V5_HEAVY_UC_BASE = "lowres, artistic error, film grain, scan artifa
 export const V4_5_LIGHT_UC_BASE = "lowres, artistic error, scan artifacts, worst quality, bad quality, jpeg artifacts, multiple views, very displeasing, too many watermarks, negative space, blank page";
 export const V4_5_HUMAN_FOCUS_UC_BASE = "lowres, artistic error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, dithering, halftone, screentone, multiple views, logo, too many watermarks, negative space, blank page, @_@, mismatched pupils, glowing eyes, bad anatomy";
 export const V5_QUALITY_SUFFIX = "very aesthetic, masterpiece, no text";
+export const IPHONE_WALLPAPER_SIZE: [number, number] = [640, 1408];
+export const IPHONE_WALLPAPER_PIXEL_C5_SIZE: [number, number] = [320, 704];
+
 export const CANVAS_PRESETS: Record<string, [number, number] | null> = {
   "🔄 自动跟随本幕推荐画布": null,
   "📱 竖图 832x1216 (标准 Portrait)": [
     832,
     1216
+  ],
+  "📱 iPhone 全面屏 640x1408 (9:19.8 壁纸)": [
+    640,
+    1408
   ],
   "🖥️ 横图 1216x832 (标准 Landscape)": [
     1216,
@@ -3564,8 +4301,17 @@ export {
   APRON_ONLY_UC,
   BATHROOM_LIGHT_DEFAULTS,
   BATHROOM_TOWEL_UC,
+  BEACH_ANTI_INDOOR_POOL_UC,
+  BEACH_BAREFOOT_UC,
+  BEACH_CANON_UNIFORM_BAN_UC,
+  BEACH_CROWD_GUARD_UC,
+  BEACH_LIGHT_DEFAULTS,
+  BEACH_PURE_SPREAD_ANTI_CUM_UC,
+  BEACH_SOLO_PARTNER_BAN_UC,
+  BEACH_SOLO_SPREAD_EXTRA_UC,
   CAMPING_BAREFOOT_BAN_UC,
   CAMPING_LIGHT_DEFAULTS,
+  CANON_NEG_UNBLOCK_FOR_BEACH_PICNIC,
   CAR_ANTI_BEDROOM_UC,
   CAR_BACKSEAT_NO_WHEEL_UC,
   CAR_BAREFOOT_BAN_UC,
@@ -3584,6 +4330,7 @@ export {
   FUTA_APRON_NO_LEGWEAR,
   FUTA_NAKED_APRON_CORE,
   HOUSEWORK_LIGHT_DEFAULTS,
+  JAVELIN_BEACH_SKIN_INJECTION,
   KITCHEN_LANDSCAPE_ANTI_LETTERBOX_UC,
   kitchenLegwearTagsFor,
   MATSURI_ANTI_INDOOR_UC,
@@ -3619,6 +4366,10 @@ export {
   type AftersexDripLightMode,
   type BathroomActionCategory,
   type BathroomLightMode,
+  type BeachCameraMode,
+  type BeachLightMode,
+  type BeachLightSpec,
+  type BeachPicnicActionCategory,
   type CampingActionCategory,
   type CampingDuoMeta,
   type CampingLightMode,
@@ -3629,6 +4380,7 @@ export {
   type HouseworkActionCategory,
   type HouseworkDuoMeta,
   type HouseworkLightMode,
+  type JavelinBeachSkinInjectionSpec,
   type KitchenDuoMeta,
   type KitchenFootwearMode,
   type KitchenFutaYuriSpec,

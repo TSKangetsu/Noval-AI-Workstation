@@ -1,5 +1,6 @@
 import {
   CANVAS_PRESETS,
+  IPHONE_WALLPAPER_SIZE,
   MODEL_V4_5_FULL,
   MODEL_V5_FULL,
   MODEL_V5_FULL_MEDIUM,
@@ -17,6 +18,7 @@ import {
   splitInlineNegativesFromCaption,
 } from "../engine/t5Tokenizer";
 import type {
+  IphoneWallpaperMode,
   NaiModelId,
   NaiUcPresetMode,
   SubscriptionInfo,
@@ -59,7 +61,14 @@ export function normalizeToken(rawToken: string): string {
   return token;
 }
 
-export function parseCanvasSize(canvasHint: string, canvasPreset: string): [number, number] {
+export function parseCanvasSize(
+  canvasHint: string,
+  canvasPreset: string,
+  iphoneWallpaperMode: IphoneWallpaperMode = "off"
+): [number, number] {
+  if (iphoneWallpaperMode === "canvas_only" || iphoneWallpaperMode === "lockscreen") {
+    return [IPHONE_WALLPAPER_SIZE[0], IPHONE_WALLPAPER_SIZE[1]];
+  }
   const override = CANVAS_PRESETS[canvasPreset];
   if (override !== undefined && override !== null) {
     return override;
@@ -1451,4 +1460,232 @@ export async function upscaleSingleImageNai(options: {
     outHeight: outDims.height,
     elapsedSec,
   };
+}
+
+export interface NaiTagSuggestion {
+  tag: string;
+  confidence: number;
+  count?: number;
+}
+
+export interface ParsedTagSegment {
+  segStart: number;
+  segEnd: number;
+  leadingSpace: string;
+  weightPrefix: string;
+  query: string;
+}
+
+const TAG_SUGGEST_CJK_RE = /[\u3040-\u30ff\u3400-\u9fff]/;
+const TAG_SUGGEST_LRU_MAX = 150;
+const tagSuggestCache = new Map<string, NaiTagSuggestion[]>();
+let preferredV5SuggestModel: NaiModelId = MODEL_V5_FULL;
+
+export function cleanTagSuggestQuery(raw: string): string {
+  return String(raw || "")
+    .trim()
+    .replace(/^-?\d+(?:\.\d+)?::\s*/, "")
+    .replace(/^[{[\s]+/, "")
+    .replace(/::\s*$/, "")
+    .replace(/[}\],\s]+$/, "")
+    .trim();
+}
+
+export function extractTagSegmentAtCursor(text: string, cursorPos: number): ParsedTagSegment {
+  const safeCursor = Math.max(0, Math.min(cursorPos, text.length));
+  let segStart = 0;
+  for (let i = safeCursor - 1; i >= 0; i--) {
+    const ch = text[i];
+    if (ch === "," || ch === "，" || ch === "\n" || ch === "\r") {
+      segStart = i + 1;
+      break;
+    }
+  }
+  let segEnd = text.length;
+  for (let i = safeCursor; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "," || ch === "，" || ch === "\n" || ch === "\r") {
+      segEnd = i;
+      break;
+    }
+  }
+  const raw = text.slice(segStart, segEnd);
+  // Skip Multi-Box section headers such as [Base Prompt] or [Character 1 (C3)]
+  if (/^\s*\[(?:Base Prompt|Character\s+\d+[^\]]*)\]\s*$/i.test(raw)) {
+    return { segStart, segEnd, leadingSpace: "", weightPrefix: "", query: "" };
+  }
+  const match = raw.match(/^(\s*)((?:-?\d+(?:\.\d+)?::)|[{[]+)?([\s\S]*)$/);
+  const leadingSpace = match?.[1] ?? "";
+  const weightPrefix = match?.[2] ?? "";
+  const body = (match?.[3] ?? "").replace(/(?:::|[}\]])+\s*$/, "").trim();
+  return {
+    segStart,
+    segEnd,
+    leadingSpace,
+    weightPrefix,
+    query: body,
+  };
+}
+
+export function applyTagSuggestionToValue(
+  value: string,
+  cursorPos: number,
+  tag: string
+): { nextValue: string; nextCursor: number } {
+  const seg = extractTagSegmentAtCursor(value, cursorPos);
+  const before = value.slice(0, seg.segStart);
+  const after = value.slice(seg.segEnd);
+
+  let closeWeight = "";
+  if (seg.weightPrefix.endsWith("::")) {
+    closeWeight = "::";
+  } else if (seg.weightPrefix) {
+    closeWeight = seg.weightPrefix
+      .split("")
+      .reverse()
+      .map((ch) => (ch === "{" ? "}" : ch === "[" ? "]" : ""))
+      .join("");
+  }
+
+  const startsNewLine = seg.segStart > 0 && (value[seg.segStart - 1] === "\n" || value[seg.segStart - 1] === "\r");
+  const prefixSpace =
+    seg.segStart > 0 && !startsNewLine ? seg.leadingSpace || " " : seg.leadingSpace;
+  const insertedCore = `${prefixSpace}${seg.weightPrefix}${tag}${closeWeight}`;
+
+  if (after.trim().length === 0) {
+    const nextValue = `${before}${insertedCore}, `;
+    return { nextValue, nextCursor: nextValue.length };
+  }
+  const nextValue = `${before}${insertedCore}${after}`;
+  return { nextValue, nextCursor: before.length + insertedCore.length };
+}
+
+export function isTagQueryEligible(query: string): boolean {
+  const q = cleanTagSuggestQuery(query);
+  if (!q) return false;
+  return q.length >= 2 || (q.length >= 1 && TAG_SUGGEST_CJK_RE.test(q));
+}
+
+function getCachedTagSuggestions(key: string): NaiTagSuggestion[] | undefined {
+  const hit = tagSuggestCache.get(key);
+  if (!hit) return undefined;
+  tagSuggestCache.delete(key);
+  tagSuggestCache.set(key, hit);
+  return hit;
+}
+
+function setCachedTagSuggestions(key: string, items: NaiTagSuggestion[]): void {
+  if (tagSuggestCache.has(key)) {
+    tagSuggestCache.delete(key);
+  } else if (tagSuggestCache.size >= TAG_SUGGEST_LRU_MAX) {
+    const oldestKey = tagSuggestCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      tagSuggestCache.delete(oldestKey);
+    }
+  }
+  tagSuggestCache.set(key, items);
+}
+
+function parseSuggestTagsPayload(data: unknown): NaiTagSuggestion[] {
+  const rawTags = (data as { tags?: unknown } | null)?.tags;
+  if (!Array.isArray(rawTags)) return [];
+  const out: NaiTagSuggestion[] = [];
+  for (const item of rawTags) {
+    if (!item || typeof item !== "object") continue;
+    const rec = item as Record<string, unknown>;
+    const tag = typeof rec.tag === "string" ? rec.tag.trim() : "";
+    if (!tag) continue;
+    const rawConf = Number(rec.confidence);
+    const confidence = Number.isFinite(rawConf) ? Math.max(0, Math.min(1, rawConf)) : 0.5;
+    const rawCount = rec.count !== undefined ? Number(rec.count) : NaN;
+    out.push({
+      tag,
+      confidence,
+      ...(Number.isFinite(rawCount) ? { count: rawCount } : {}),
+    });
+  }
+  return out;
+}
+
+/**
+ * Queries NovelAI's official `suggest-tags` endpoint (0 Anlas).
+ * Automatically routes through `/api/nai-proxy/image/*` when hosted on `17890`,
+ * detects `lang=jp` for CJK input, strips inline weight syntax, falls back
+ * from `nai-diffusion-5-full` -> `nai-diffusion-4-5-full` on HTTP 400/404,
+ * and caches results in a 150-entry LRU.
+ */
+export async function fetchNaiTagSuggestions(args: {
+  token?: string;
+  query: string;
+  model?: NaiModelId;
+  signal?: AbortSignal;
+}): Promise<NaiTagSuggestion[]> {
+  const cleanQuery = cleanTagSuggestQuery(args.query);
+  if (!cleanQuery) return [];
+
+  const isCjk = TAG_SUGGEST_CJK_RE.test(cleanQuery);
+  if (!isCjk && cleanQuery.length < 2) return [];
+
+  const lang = isCjk ? "jp" : "en";
+  const requestedModel: NaiModelId =
+    args.model === MODEL_V4_5_FULL ? MODEL_V4_5_FULL : MODEL_V5_FULL;
+  const targetModel: NaiModelId =
+    requestedModel === MODEL_V5_FULL ? preferredV5SuggestModel : requestedModel;
+
+  const cacheKey = `${targetModel}|${lang}|${cleanQuery.toLowerCase()}`;
+  const cached = getCachedTagSuggestions(cacheKey);
+  if (cached) return cached;
+
+  const token = normalizeToken(args.token || "");
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const requestModel = async (
+    modelId: NaiModelId
+  ): Promise<{ status: number; tags: NaiTagSuggestion[] | null }> => {
+    const rawUrl = `${NAI_IMAGE_ENDPOINT}/ai/generate-image/suggest-tags?model=${encodeURIComponent(
+      modelId
+    )}&prompt=${encodeURIComponent(cleanQuery)}&lang=${lang}`;
+    const resp = await fetch(resolveNaiApiUrl(rawUrl), {
+      method: "GET",
+      headers,
+      signal: args.signal,
+    });
+    if (!resp.ok) {
+      return { status: resp.status, tags: null };
+    }
+    const json = await resp.json().catch(() => null);
+    return { status: resp.status, tags: parseSuggestTagsPayload(json) };
+  };
+
+  try {
+    let result = await requestModel(targetModel);
+    let finalModel: NaiModelId = targetModel;
+
+    if (
+      result.tags === null &&
+      targetModel === MODEL_V5_FULL &&
+      (result.status === 400 || result.status === 404)
+    ) {
+      preferredV5SuggestModel = MODEL_V4_5_FULL;
+      finalModel = MODEL_V4_5_FULL;
+      const fallbackKey = `${finalModel}|${lang}|${cleanQuery.toLowerCase()}`;
+      const fallbackCached = getCachedTagSuggestions(fallbackKey);
+      if (fallbackCached) return fallbackCached;
+      result = await requestModel(MODEL_V4_5_FULL);
+    }
+
+    if (!result.tags) return [];
+
+    const finalCacheKey = `${finalModel}|${lang}|${cleanQuery.toLowerCase()}`;
+    setCachedTagSuggestions(finalCacheKey, result.tags);
+    if (finalCacheKey !== cacheKey) {
+      setCachedTagSuggestions(cacheKey, result.tags);
+    }
+    return result.tags;
+  } catch {
+    return [];
+  }
 }
