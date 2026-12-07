@@ -7166,6 +7166,66 @@ async function main(): Promise<void> {
     "applyIphoneLockscreenTransform must strip landscape, merge flat -2:: negatives cleanly, and be idempotent"
   );
 
+  // Verify InkV3 Style Preset (Track B): verbatim presence, InkV1/InkV2 preservation, fractional counterweights, BCH19 pure_rear round-face strip, & T5 ceilings
+  const inkV1Key =
+    "🖋️🌑 浓黑粗线·强侧光深纵深圆萌赛璐璐（mikozin + kani biimu + hori + gotyou + doshimash0 + ciloranko）";
+  const inkV2Key =
+    "🖋️✨ 浓黑粗线·稳态金字塔侧光圆萌赛璐璐（V2 稳态降噪 · 减细线拔河 · V5 High 推荐）";
+  const inkV3Key =
+    "🖋️☀️ 浓黑粗线·全天候通透同调圆萌赛璐璐（InkV3 · 消除脸亮身暗与高调发暗 · V5 High 推荐）";
+  const styleKeysOrdered = Object.keys(STYLE_PRESETS);
+  assert(
+    styleKeysOrdered.includes(inkV1Key) &&
+      styleKeysOrdered.includes(inkV2Key) &&
+      styleKeysOrdered.indexOf(inkV3Key) === styleKeysOrdered.indexOf(inkV2Key) + 1,
+    "InkV3 must be inserted directly after InkV2 while preserving InkV1 and InkV2"
+  );
+  assert.equal(
+    resolveLightingForStyle(inkV3Key),
+    "🔄 随画风与本幕默认光影（不额外覆盖）",
+    "InkV3 must pair with auto lighting preset"
+  );
+  for (const probeId of ["BCH02", "BCH10", "BCH12", "BCH19", "BCH21", "P01"] as const) {
+    const [inkItem] = generateScenePrompts(
+      probeId,
+      {
+        ...createDefaultCharacterConfig(),
+        char_tag: javelinBuiltinSpec.char_tag,
+        eng_name: javelinBuiltinSpec.eng_name,
+        canon_neg_tags: m2RawPreset.canon_neg_tags as string,
+        style_preset: inkV3Key,
+        lighting_preset: "🔄 随画风与本幕默认光影（不额外覆盖）",
+        body_preset: "纤柔嫩骨·精致锁骨双向防折痕少女（Slim-Tender · 无腹褶无肋骨）",
+        bust_preset: "小巧适中（small breasts）",
+        other_use_scene_outfit: true,
+      },
+      "3rd"
+    );
+    const spInk = splitPromptPosAndNeg(inkItem.prompt);
+    assert(
+      spInk.posPrompt.includes("-0.65::chiaroscuro::") &&
+        spInk.posPrompt.includes("-0.6::muddy colors::") &&
+        spInk.posPrompt.includes("-0.55::underexposed::"),
+      `InkV3 on ${probeId} must preserve all 3 fractional counterweights in Positive`
+    );
+    if (probeId === "BCH19") {
+      assert(
+        !/\bround face\b/i.test(spInk.posPrompt),
+        "InkV3 on BCH19 pure_rear must strip 'round face' from headUsed"
+      );
+    }
+    const tokInk = countSeparatedT5Tokens({
+      posPrompt: spInk.posPrompt,
+      sceneNegPrompt: spInk.negPrompt,
+      ucPresetMode: "heavy",
+      appendQuality: true,
+    });
+    assert(
+      tokInk.posTokens <= 500 && tokInk.negTokens <= 512,
+      `InkV3 on ${probeId} exceeded T5 budget: pos=${tokInk.posTokens}/500, neg=${tokInk.negTokens}/512`
+    );
+  }
+
   console.log(
     `PASS: Studio 2.0 Verified (${totalPrompts} scene prompts + 120 SF01~SF30 + ${kitchenVerifiedCount} Kitchen KTD01~KTD60/KT01~KT46 [maxPos=${maxKitchenPosTokens}<=500, MultiBox490=${maxMultiBox490PosTokens}<=490] + ${poolVerifiedCount} Pool PLD01~PLD22/PL01~PL11 [maxPos=${maxPoolPosTokens}<=500, PLD18=${maxPld18PosTokens}<=490] + ${specimenVerifiedCount} Specimen CV01~CV07 [maxPos=${maxSpecimenPosTokens}<=500, maxNeg=${maxSpecimenNegTokens}<=512] + ${bathroomVerifiedCount} Bathroom BT01~BT08 [maxPos=${maxBathroomPosTokens}<=500, maxNeg=${maxBathroomNegTokens}<=512] + ${houseworkVerifiedCount} Housework HWD01~HWD15 [maxPos=${maxHouseworkPosTokens}<=500, MultiBox490=${maxHouseworkMultiBoxPosTokens}<=490, maxNeg=${maxHouseworkNegTokens}<=512] + ${photoSubVerifiedCount} PhotoSubstitute PS01~PS04 [maxPos=${maxPhotoSubPosTokens}<=500, PS02=${maxPs02MultiBoxTokens}<=490, maxNeg=${maxPhotoSubNegTokens}<=512] + ${campingVerifiedCount} Camping CP01~CP12 [maxPos=${maxCampingPosTokens}<=500, MultiBox490=${maxCampingMultiBoxPosTokens}<=490, maxNeg=${maxCampingNegTokens}<=512] + ${afdVerifiedCount} AftersexDrip AFD01~AFD15 [maxPos=${maxAfdPosTokens}<=500, maxNeg=${maxAfdNegTokens}<=512] + ${onsenVerifiedCount} OnsenYukata ONS01~ONS55 [maxPos=${maxOnsenPosTokens}<=500, MultiBox490=${maxOnsenMultiBoxPosTokens}<=490, maxNeg=${maxOnsenNegTokens}<=512] + ${onsenSoloSpreadVerifiedCount} OnsenSoloSpread3Stage [maxPos=${maxOnsenSpreadPosTokens}<=500, maxNeg=${maxOnsenSpreadNegTokens}<=512] + ${carVerifiedCount} CarDuo CAR01~CAR20 [maxPos=${maxCarPosTokens}<=500, MultiBox490=${maxCarMultiBoxPosTokens}<=490, maxNeg=${maxCarNegTokens}<=512] + ${carSoloVerifiedCount} CarSolo3Stage CAR21~CAR25 [maxPos=${maxCarSoloPosTokens}<=500, maxNeg=${maxCarSoloNegTokens}<=512] + ${mtsVerifiedCount} Matsuri MTS01~MTS15 [maxPos=${maxMtsPosTokens}<=500, MultiBox490=${maxMtsMultiBoxPosTokens}<=490, maxNeg=${maxMtsNegTokens}<=512] + ${bchVerifiedCount} BeachPicnic BCH01~BCH23 [maxPos=${maxBchPosTokens}<=500, MultiBox490=${maxBchMultiBoxPosTokens}<=490, maxNeg=${maxBchNegTokens}<=512] = ${totalPrompts + 120 + kitchenVerifiedCount + poolVerifiedCount + specimenVerifiedCount + bathroomVerifiedCount + houseworkVerifiedCount + photoSubVerifiedCount + campingVerifiedCount + afdVerifiedCount + onsenVerifiedCount + onsenSoloSpreadVerifiedCount + carVerifiedCount + carSoloVerifiedCount + mtsVerifiedCount + bchVerifiedCount} total prompts: 109 Positions x2 + MA0~MA11 + 348 Other Actions + 33 3-Stage Solo Spread CG Variations + Free Action, 6 Swimwear Outfits + Scene-Bound Venue Lighting + CV01~CV07 + BT01~BT08 + HWD01~HWD15 + PS01~PS04 + CP01~CP12 + AFD01~AFD15 + ONS01~ONS55 + CAR01~CAR25 + MTS01~MTS15 + BCH01~BCH23 Locks Verified, T5 32k vocab, Embedded M2 3-Slot Vibe + DPM++ 2M, Persistent Preset Delete, Local+LAN+Remote MCP Bridge Ready, zero Python).`
   );

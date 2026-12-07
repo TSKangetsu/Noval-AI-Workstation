@@ -1002,6 +1002,13 @@ export function buildCommonModules(
               "partially shaded face",
               "backlighting",
               "rim lighting",
+              "natural lighting",
+              "ambient light",
+              "sidelighting",
+              "directional lighting",
+              "chiaroscuro",
+              "deep shadows",
+              "dramatic shadows",
             ]
           : []
       );
@@ -4125,6 +4132,7 @@ export function generateScenePrompts(
         "small mouth",
         ":o",
         "partially shaded face",
+        "round face",
       ]) {
         headStripSet.add(ft);
       }
