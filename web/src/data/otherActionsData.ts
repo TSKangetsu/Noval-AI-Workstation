@@ -1989,3 +1989,44 @@ export const OTHER_ACTION_CHAPTERS: OtherActionChapter[] = ALL_RAW_OTHER_ENTRIES
   camera_mode: item.camera_mode,
   canvas: item.canvas,
 }));
+
+const SOLO_INSECT_ELIGIBLE_MA_IDS = new Set([
+  "MA1",
+  "MA2",
+  "MA3",
+  "MA4",
+  "MA5",
+  "MA6",
+  "MA7",
+  "MA8",
+  "MA9",
+  "MA10",
+  "MA11",
+  "MA7A",
+  "MA7B",
+  "MA7C",
+  "MA7D",
+  "MA7E",
+]);
+
+export function isSoloInsectEligibleScene(sceneId: string): boolean {
+  if (SOLO_INSECT_ELIGIBLE_MA_IDS.has(sceneId)) return true;
+  const tpl = OTHER_ACTION_TEMPLATES[sceneId];
+  if (!tpl) return false;
+  if (tpl.is_bathroom_scene) return false;
+  if (
+    (tpl.is_kitchen_duo && tpl.kitchen_duo) ||
+    (tpl.is_pool_duo && tpl.pool_duo) ||
+    (tpl.is_specimen_duo && tpl.specimen_duo) ||
+    (tpl.is_housework_duo && tpl.housework_duo) ||
+    tpl.is_photo_substitute_scene ||
+    (tpl.is_camping_duo && tpl.camping_duo) ||
+    tpl.is_onsen_duo ||
+    (tpl.is_car_scene && !tpl.is_car_solo) ||
+    (tpl.is_matsuri_scene && !tpl.is_matsuri_solo) ||
+    (tpl.is_beach_scene && !tpl.is_beach_solo)
+  ) {
+    return false;
+  }
+  return true;
+}

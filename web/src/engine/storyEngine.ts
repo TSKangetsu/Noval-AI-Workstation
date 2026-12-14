@@ -44,6 +44,7 @@ import {
   FOOT_ANAT_UC,
   FUTA_APRON_NO_LEGWEAR,
   FUTA_NAKED_APRON_CORE,
+  isSoloInsectEligibleScene,
   JAVELIN_BEACH_SKIN_INJECTION,
   KITCHEN_LANDSCAPE_ANTI_LETTERBOX_UC,
   kitchenLegwearTagsFor,
@@ -509,6 +510,8 @@ export interface CompiledExpressionOverride {
   neg_unblock: Set<string>;
   prose_clause: string;
   short_label: string;
+  has_preset_extra_neg?: boolean;
+  solo_insect_active?: boolean;
 }
 
 function stripExprTagList(tagsStr: string, conflictSet: Set<string>): string[] {
@@ -580,14 +583,20 @@ export function compileExpressionOverride(
     prose_clause: "",
     short_label: "🔄 随本幕默认",
   };
-  if (sceneId === "MA0") return inactive;
-  if (!isExpressionOverrideActive(cfg)) return inactive;
+  if (sceneId === "MA0" || OTHER_ACTION_TEMPLATES[sceneId]?.no_face_pov) return inactive;
+  const soloInsectEligible = Boolean(cfg.enable_solo_insect_mode) && isSoloInsectEligibleScene(sceneId);
+  const manualExprActive = isExpressionOverrideActive(cfg);
+  const soloInsectAutoExpr = Boolean(cfg.enable_expression) && soloInsectEligible && !manualExprActive;
+  if (!manualExprActive && !soloInsectAutoExpr) return inactive;
 
-  const presetInfo = EXPRESSION_PRESETS[cfg.expr_preset];
+  const presetInfo = soloInsectAutoExpr
+    ? EXPRESSION_PRESETS[SOLO_INSECT_DEFAULT_EXPR_KEY]
+    : EXPRESSION_PRESETS[cfg.expr_preset];
   const presetCode = presetInfo?.code || "auto";
-  const eyeCode = EXPRESSION_EYE_PRESETS[cfg.expr_eye_state] ?? "auto";
-  const mouthCode = EXPRESSION_MOUTH_PRESETS[cfg.expr_mouth_state] ?? "auto";
-  const blushCode = EXPRESSION_BLUSH_PRESETS[cfg.expr_brow_blush] ?? "auto";
+  const isHabituatedClimax = HABITUATED_CLIMAX_EXPR_CODES.has(presetCode);
+  const eyeCode = soloInsectAutoExpr ? "auto" : EXPRESSION_EYE_PRESETS[cfg.expr_eye_state] ?? "auto";
+  const mouthCode = soloInsectAutoExpr ? "auto" : EXPRESSION_MOUTH_PRESETS[cfg.expr_mouth_state] ?? "auto";
+  const blushCode = soloInsectAutoExpr ? "auto" : EXPRESSION_BLUSH_PRESETS[cfg.expr_brow_blush] ?? "auto";
 
   const m6On = isM6SoftMorningSkinActive(cfg);
   const figOn = isFigureStyleActive(cfg);
@@ -599,10 +608,10 @@ export function compileExpressionOverride(
     for (const rawT of rawBaseTags.split(",")) {
       let t = rawT.trim();
       if (!t) continue;
-      if ((figOn || m6On) && (t.includes("floating heart") || t.includes("sweatdrop"))) {
+      if ((figOn || (m6On && !isHabituatedClimax)) && (t.includes("floating heart") || t.includes("sweatdrop"))) {
         continue;
       }
-      if (m6On) {
+      if (m6On && !isHabituatedClimax) {
         if (t.includes("bedroom eyes")) {
           t = "shy";
         } else if (t.includes("seductive smile")) {
@@ -696,8 +705,36 @@ export function compileExpressionOverride(
   }
   if (lowBare.has("wide-eyed")) negUnblock.add("wide-eyed");
   if (lowBare.has("rolling eyes")) negUnblock.add("rolling eyes");
+  if (lowBare.has("open mouth")) negUnblock.add("open mouth");
+  if (
+    lowBare.has("smile") ||
+    lowBare.has("seductive smile") ||
+    lowBare.has("faint dreamy smile") ||
+    lowBare.has("gentle smile") ||
+    lowBare.has("slight smile")
+  ) {
+    negUnblock.add("smile");
+  }
+  if (lowBare.has("frown") || lowBare.has("slight frown")) negUnblock.add("frown");
   if (lowBare.has("no blush")) negAdd.push("blush", "heavy blush");
   if (lowBare.has("closed mouth")) negAdd.push("open mouth", "tongue out");
+
+  let hasPresetExtraNeg = false;
+  if (presetInfo?.extra_neg) {
+    for (const rawNeg of presetInfo.extra_neg.split(",")) {
+      const tag = rawNeg.trim();
+      const low = tag.toLowerCase();
+      if (
+        tag &&
+        !lowBare.has(low) &&
+        !negUnblock.has(low) &&
+        !negAdd.some((existing) => existing.toLowerCase() === low)
+      ) {
+        negAdd.push(tag);
+        hasPresetExtraNeg = true;
+      }
+    }
+  }
 
   let proseClause =
     presetInfo && presetCode !== "auto" && presetCode !== "custom_only" ? presetInfo.prose || "" : "";
@@ -741,7 +778,9 @@ export function compileExpressionOverride(
     neg_add: negAdd,
     neg_unblock: negUnblock,
     prose_clause: proseClause,
-    short_label: describeExpressionShort(cfg),
+    short_label: soloInsectAutoExpr ? presetInfo?.short || "🦟 C·强装镇定" : describeExpressionShort(cfg),
+    has_preset_extra_neg: hasPresetExtraNeg,
+    solo_insect_active: soloInsectEligible,
   };
 }
 
@@ -792,6 +831,23 @@ export function applyExpressionToPrompt(
     posOnly = posOnly.replace(/^\s*,\s*/, "");
   }
 
+  // Strip any exact bare positive tag in the tag prefix colliding with exprCtrl.neg_add (preserve -0.xx:: counterweights & prose)
+  if (negAdd.length > 0 && posOnly) {
+    const negAddLower = new Set(negAdd.map((t) => t.toLowerCase()));
+    const segs = splitTopLevelCommaSegments(posOnly);
+    const proseIdx = findTrailingProseIndex(segs);
+    const tagSlice = proseIdx >= 0 ? segs.slice(0, proseIdx) : segs;
+    const tailSlice = proseIdx >= 0 ? segs.slice(proseIdx) : [];
+    const filteredTags = tagSlice.filter((seg) => {
+      const trimmed = seg.trim();
+      if (!trimmed) return false;
+      if (/^-0\.\d+::[\s\S]*?::$/.test(trimmed)) return true;
+      const bare = stripWeightPrefix(trimmed);
+      return !negAddLower.has(bare);
+    });
+    posOnly = [...filteredTags, ...tailSlice].join(", ");
+  }
+
   if (applyProse && proseClause && posOnly.trimEnd().endsWith(".")) {
     let replaced = false;
     const proseSubs: Array<[RegExp, string]> = [
@@ -813,7 +869,8 @@ export function applyExpressionToPrompt(
         replaced = true;
       }
     }
-    if (!replaced && !posOnly.includes(proseClause)) {
+    const femboyClause = femboyPronounClean(proseClause);
+    if (!replaced && !posOnly.includes(proseClause) && !posOnly.includes(femboyClause)) {
       const trimmed = posOnly.trimEnd();
       posOnly = trimmed.slice(0, -1) + `, ${proseClause}.`;
     }
@@ -836,7 +893,13 @@ export function applyExpressionToPrompt(
         }
       }
       if (tokensArr.length > 0) {
-        outParts.push(`-2::${tokensArr.join(", ")}::`);
+        let finalNegStr = tokensArr.join(", ");
+        if (exprCtrl.solo_insect_active) {
+          finalNegStr = fitInsectNeg(finalNegStr, 420);
+        } else if (exprCtrl.has_preset_extra_neg && encodeT5Len(finalNegStr) > 435) {
+          finalNegStr = fitInsectNeg(finalNegStr, 435);
+        }
+        outParts.push(`-2::${finalNegStr}::`);
       }
     }
   }
@@ -1597,11 +1660,19 @@ export function generateScenePrompts(
   if (sceneId in MULTI_ANGLE_TEMPLATES) {
     const tpl = MULTI_ANGLE_TEMPLATES[sceneId];
     const m = buildCommonModules(cfg, defEyesOpen);
+    const soloInsectMaActive = Boolean(cfg.enable_solo_insect_mode) && isSoloInsectEligibleScene(sceneId);
     const forceNsfw = Boolean(tpl.force_nsfw);
-    const nsfwOn = forceNsfw || cfg.enable_multi_angle_nsfw;
+    const nsfwOn = forceNsfw || cfg.enable_multi_angle_nsfw || soloInsectMaActive;
     const isMa7Nsfw = sceneId === "MA7" && nsfwOn;
     let charCoreMa = m.char_core;
     let maOutfit = isMa7Nsfw || forceNsfw ? m.outfit_pos : m.front_outfit_tags;
+    if (
+      soloInsectMaActive &&
+      !forceNsfw &&
+      !/\b(nude|completely nude|panties aside|clothes aside|bottomless)\b/i.test(maOutfit)
+    ) {
+      maOutfit = joinTags(maOutfit, "skirt lift, panties aside");
+    }
     const maShirtProse = isMa7Nsfw ? m.outfit_prose_clause : m.front_shirt_prose;
     const maLeg = m.front_leg_tags;
     const nsfwPrefix = nsfwOn ? "rating:explicit, nsfw, uncensored" : "";
@@ -1670,7 +1741,27 @@ export function generateScenePrompts(
       maTailNeg = joinTags(tplNeg, maTailNeg);
     }
     if (sceneId === "MA7E") {
-      const ma7eStrip = new Set(["penis", "phallus", "futanari", "dripping", "testicles", "balls", "scrotum"]);
+      const ma7eStrip = new Set([
+        "penis",
+        "phallus",
+        "futanari",
+        "dripping",
+        "testicles",
+        "balls",
+        "scrotum",
+        ...(soloInsectMaActive
+          ? [
+              "human penis",
+              "thick penis",
+              "monster penis",
+              "large penis",
+              "huge penis",
+              "extra penis",
+              "duplicate penis",
+              "two penises",
+            ]
+          : []),
+      ]);
       maTailNeg = maTailNeg
         .split(",")
         .map((t) => t.trim())
@@ -1810,7 +1901,9 @@ export function generateScenePrompts(
         maScene = maScene.replace(new RegExp(`(?:,\\s*)?\\b${escaped}\\b`, "gi"), "");
       }
       maScene = maScene.replace(/^[ ,]+|[ ,]+$/g, "");
-      maScene = joinTags(maScene, exprCtrl.pos_tags_str);
+      if (!soloInsectMaActive) {
+        maScene = joinTags(maScene, exprCtrl.pos_tags_str);
+      }
     } else if (tpl.default_expr_tags && cfg.enable_expression) {
       const exprStr = exprIf(cfg, tpl.default_expr_tags, "", sceneId);
       if (hasCustomGlobalEnv && maScene.includes(m.bg_couch)) {
@@ -1824,17 +1917,69 @@ export function generateScenePrompts(
         maScene = joinTags(maScene, exprStr);
       }
     }
-    const maSubTitle = isMa7Nsfw
-      ? "【MA7 · 近景歪头比耶 + 单手掰穴 (1.25 Spread)】"
-      : `【${tpl.title}】`;
+    let maInsectPrefix = "";
+    let maInsectExprSlot = "";
+    if (soloInsectMaActive) {
+      if (sceneId === "MA11") {
+        maScene = maScene.replace(
+          /groin and buttocks filling lower two-thirds of frame/gi,
+          "groin and buttocks, lower two-thirds framing"
+        );
+      }
+      if (sceneId === "MA3" || sceneId === "MA4" || sceneId === "MA7") {
+        const widenStrip = new Set(["upper body", "close-up", "portrait"]);
+        const widened = splitTopLevelCommaSegments(maScene)
+          .filter((seg) => !widenStrip.has(stripWeightPrefix(seg)))
+          .join(", ");
+        maScene = joinTags("cowboy shot", widened);
+      }
+      const maHandStrip = new Set(["spread pussy", "spreading own pussy", "fingers", "after vaginal"]);
+      if (sceneId === "MA7" || /^MA7[A-E]$/.test(sceneId)) {
+        anatMa = splitTopLevelCommaSegments(anatMa)
+          .filter((seg) => !maHandStrip.has(stripWeightPrefix(seg)))
+          .join(", ");
+        maScene = splitTopLevelCommaSegments(maScene)
+          .filter((seg) => !maHandStrip.has(stripWeightPrefix(seg)))
+          .join(", ");
+      }
+      const exprNegSet = new Set(exprCtrl.neg_add.map((t) => t.toLowerCase()));
+      maScene = stripSoloInsectConflictingTags(maScene, exprNegSet);
+      anatMa = stripSoloInsectConflictingTags(anatMa, exprNegSet);
+      const isRearOrProneMa = SOLO_INSECT_REAR_PRONE_RE.test(maScene);
+      maInsectPrefix = joinTags(
+        SOLO_INSECT_CORE_CREATURE_TAGS,
+        buildSoloInsectClingTags(isRearOrProneMa, "normal")
+      );
+      maInsectExprSlot = exprCtrl.active ? exprCtrl.pos_tags_str : "";
+      const cleanedMaNeg = stripSoloInsectSceneUc(maTailNeg, sceneId === "MA7E" ? ["extra penis", "duplicate penis", "two penises"] : []);
+      maTailNeg = fitInsectNeg(
+        joinTags(SOLO_INSECT_BASE_UC, exprCtrl.neg_add.join(", "), cleanedMaNeg),
+        420
+      );
+      maBaseProse = buildSoloInsectProse(
+        m.name,
+        exprCtrl.prose_clause,
+        isRearOrProneMa,
+        false,
+        false
+      );
+    }
+    const maSubTitle = `${
+      isMa7Nsfw
+        ? "【MA7 · 近景歪头比耶 + 单手掰穴 (1.25 Spread)】"
+        : `【${tpl.title}】`
+    }${soloInsectMaActive ? " · [🦟虫子忍耐]" : ""}`;
     const maActorHead =
       sceneId === "MA7E"
         ? cfg.gender_mode === "futa_no_balls"
           ? "1girl, solo, 1.55::futanari::, 1.45::futa without balls::"
           : "1girl, solo, 1.55::futanari::, 1.45::futa with balls::"
         : "1girl, solo";
-    const maProseFinal =
-      sceneId === "MA7E" || sceneId === "MA11"
+    const maProseFinal = soloInsectMaActive
+      ? cfg.enable_t5_prose
+        ? maBaseProse
+        : ""
+      : sceneId === "MA7E" || sceneId === "MA11"
         ? cfg.enable_t5_prose
           ? maBaseProse
           : ""
@@ -1843,8 +1988,10 @@ export function generateScenePrompts(
       m.head_pos,
       maActorHead,
       charCoreMa,
+      maInsectPrefix,
       maOutfit,
       maLeg,
+      maInsectExprSlot,
       nsfwPrefix,
       anatMa,
       maScene,
@@ -1925,8 +2072,9 @@ export function generateScenePrompts(
     );
     const transBg = Boolean(cfg.pos_transparent_bg);
     const maleCode = POS_MALE_MODE_PRESETS[cfg.pos_male_mode] ?? "normal";
+    const isInsectPartner = !isTentacle && maleCode === "insect";
     const showP = Boolean(cfg.pos_show_penis);
-    const condomOn = Boolean(cfg.enable_condom);
+    const condomOn = Boolean(cfg.enable_condom) && !isTentacle && maleCode !== "off" && maleCode !== "insect";
     const stageCode = POS_STAGE_PRESETS[cfg.pos_stage] ?? "before";
     const isManualFemale = [
       "fingering",
@@ -2039,10 +2187,15 @@ export function generateScenePrompts(
       posOutfit = m.outfit_pos;
     }
 
-    const posLeg =
+    let posLeg =
       channel === "foot" || channel === "foot_single" || channel === "knee_pit"
         ? m.leg_foot
         : m.leg_normal;
+    if (isInsectPartner && (channel === "foot_single" || channel === "knee_pit")) {
+      posLeg = splitTopLevelCommaSegments(posLeg)
+        .filter((seg) => stripWeightPrefix(seg) !== "soles together")
+        .join(", ");
+    }
     const poseRaw = isPov ? tpl.pose_pov : tpl.pose_3rd;
 
     let charCoreUsed = m.char_core;
@@ -2255,6 +2408,158 @@ export function generateScenePrompts(
           .replace(/(?:\d+(?:\.\d+)?::)?spreading another's ass(?:::)?/gi, "reaching back, spreading own ass")
           .replace(/partner hands spreading glutes/gi, "reaching back, spreading own ass");
       }
+    } else if (isInsectPartner) {
+      // Global Insect Partner Mode (BG16 winged giant mosquito/fly · single giant insect · always body-clinging)
+      const isFrontalCowgirl = /^(P08|P09|P10|P11|P14|P16|P34)$/.test(sceneId);
+      const isReverseCowgirl = /^(P12|P13|P15|P74)$/.test(sceneId);
+      const isOralInverted =
+        channel === "oral" ||
+        channel === "oral_cheek" ||
+        channel === "oral_lick" ||
+        channel === "oral_deep";
+      const isChestHairHandInverted =
+        channel === "chest" ||
+        channel === "paizuri_oral" ||
+        channel === "hairjob" ||
+        channel === "hand";
+      const isFrontalSupinePovTarget =
+        isPov && /^(P0[1-7]|P24|P25|P26|P42|P45|P47|P48|P73)$/.test(sceneId);
+
+      // Legacy 8-word pose tag splits & targeted phrase rewrites before generic tag stripping
+      poseUsed = poseUsed
+        .replace(/palms and flattened chest pressed against clear windowpane/gi, "palms pressed against windowpane, flattened chest against glass")
+        .replace(/both legs raised forward with soles pressed together/gi, "both legs raised forward, soles pressed together")
+        .replace(/straddling with wide-set knees/gi, "wide-set knees")
+        .replace(/amazon posture,\s*girl straddling forward in a deep squat/gi, "squatting forward, wide knees")
+        .replace(/kneeling directly over viewer/gi, "kneeling upright")
+        .replace(/kneeling astride head level/gi, "kneeling upright")
+        .replace(/kneeling astride with thighs pressed snugly together/gi, "sitting upright, thighs pressed snugly together")
+        .replace(/kneeling astride/gi, "sitting upright, thighs pressed snugly together")
+        .replace(/straddling over partner's waist/gi, "kneeling leaning forward")
+        .replace(/kneeling beside partner/gi, "kneeling")
+        .replace(/ankle on partner's shoulder/gi, "single ankle raised high");
+
+      if (sceneId === "P56") {
+        poseUsed = poseUsed.replace(
+          /(?:\d+(?:\.\d+)?::)?stepping on penis(?:::)?/gi,
+          showP ? "sole pressing insect shaft" : ""
+        );
+      }
+
+      if (sceneId === "P72") {
+        poseUsed = poseUsed
+          .replace(/(?:\d+(?:\.\d+)?::)?spreading another's ass(?:::)?/gi, "unobstructed bare ass, parted glutes")
+          .replace(/partner hands spreading glutes/gi, "unobstructed bare ass, parted glutes");
+      }
+
+      // Generic human-partner tag strip across AllPos P01~P77
+      poseUsed = splitTopLevelCommaSegments(poseUsed)
+        .filter((seg) => {
+          const bare = stripWeightPrefix(seg);
+          return Boolean(bare) && !INSECT_POSE_STRIP_SET.has(bare);
+        })
+        .join(", ");
+
+      // Orientation & grounded pose conversions
+      if (sceneId === "P33") {
+        poseUsed = isPov
+          ? "three-quarter side view, full body, kneeling on all fours, arched back, head lowered"
+          : "three-quarter side view, full body, kneeling on all fours, arched back, head lowered, looking at viewer";
+      } else if (sceneId === "P27") {
+        poseUsed = isPov
+          ? "lying on back, 1.35::legs up::, knees drawn toward chest, looking at viewer"
+          : "three-quarter full-body shot, lying on back, 1.35::legs up::, knees drawn toward chest, looking at viewer";
+      } else if (sceneId === "P28") {
+        poseUsed = isPov
+          ? "1.45::pov::, 1.4::from above::, top-down, high angle, lying on back, 1.35::spread legs::, m legs"
+          : "frontal full-body shot, lying on back, facing viewer, 1.35::spread legs::, m legs, knees held wide apart";
+      } else if (sceneId === "P40") {
+        poseUsed = isPov
+          ? "1.45::pov::, 1.4::from above::, top-down, high angle, lying on back, 1.35::folded::, spread legs, knees wide apart"
+          : "frontal full-body shot, lying on back, 1.35::folded::, arms behind head, knees drawn high and wide apart, facing viewer";
+      } else if (sceneId === "P46") {
+        poseUsed = isPov
+          ? "1.45::pov::, 1.4::from above::, top-down, high angle, sitting leaned back, 1.35::spread legs::, knees open"
+          : "frontal full-body shot, sitting leaned back, 1.35::spread legs::, knees open, looking at viewer";
+      } else if (sceneId === "P50") {
+        poseUsed = isPov
+          ? "1.45::pov::, 1.4::from above::, top-down, high angle, kneeling upright, arched chest pushed forward, arms at sides"
+          : "frontal cowboy shot, kneeling upright, arched chest pushed forward, arms at sides, looking at viewer";
+      } else if (sceneId === "P51") {
+        poseUsed = isPov
+          ? "1.45::pov::, 1.4::from above::, top-down, high angle, lying on back, 1.35::spread legs::, knees wide apart"
+          : "frontal full-body shot, lying on back, both knees drawn high and wide apart, facing viewer";
+      } else if (isFrontalCowgirl) {
+        const isSquatCowgirl = sceneId === "P09" || sceneId === "P16";
+        poseUsed = joinTags(
+          poseUsed,
+          isSquatCowgirl ? "knees wide apart, legs spread wide" : "sitting upright, knees wide apart, legs spread wide"
+        );
+      } else if (isReverseCowgirl) {
+        const p74Keep =
+          sceneId === "P74"
+            ? "1.45::spreading own ass::, hands on own ass, unobstructed bare ass, clothes aside"
+            : "";
+        if (isRearNoFacePov) {
+          poseUsed = joinTags(
+            "1.45::pov::, 1.5::from behind::, 1.35::facing away::, kneeling upright, thighs spread wide, arched back",
+            p74Keep
+          );
+        } else if (isTopDownOverShoulderPov) {
+          poseUsed = "1.45::pov::, 1.4::from above::, top-down, sitting leaned back, knees raised, thighs parted";
+        } else {
+          poseUsed = joinTags(
+            "from behind, rear three-quarter view, kneeling upright, thighs spread wide, arched back, looking back over shoulder",
+            p74Keep
+          );
+        }
+      } else if (
+        (isOralInverted && sceneId !== "P32" && sceneId !== "P55") ||
+        isChestHairHandInverted
+      ) {
+        const tightFrameStrip = new Set([
+          "close-up",
+          "upper body",
+          "portrait",
+          "side three-quarter close-up",
+          "three-quarter close-up",
+          "three-quarter high-angle close-up",
+          "three-quarter close shot",
+        ]);
+        const widened = splitTopLevelCommaSegments(poseUsed)
+          .filter((seg) => !tightFrameStrip.has(stripWeightPrefix(seg)))
+          .join(", ");
+        poseUsed = joinTags("three-quarter view, cowboy shot", widened);
+      }
+
+      // POV camera rules
+      if (isFrontalSupinePovTarget) {
+        const frontalPovDrop = new Set([
+          "pov hands",
+          "pov crotch",
+          "looking at viewer",
+          "from above",
+          "high angle",
+        ]);
+        const cleanedSupine = splitTopLevelCommaSegments(poseUsed)
+          .filter((seg) => !frontalPovDrop.has(stripWeightPrefix(seg)))
+          .join(", ");
+        poseUsed = joinTags(
+          "1.4::from below::, 1.4::pov::, worm's-eye view, foreshortening, groin focus in foreground, head at top, looking down at viewer",
+          cleanedSupine
+        );
+      } else if (isRearNoFacePov) {
+        const rearPovDrop = new Set([
+          "pov hands",
+          "pov crotch",
+          "grabbing another's hip",
+          "looking back over shoulder",
+          "looking back",
+        ]);
+        poseUsed = splitTopLevelCommaSegments(poseUsed)
+          .filter((seg) => !rearPovDrop.has(stripWeightPrefix(seg)))
+          .join(", ");
+      }
     }
 
     if (tpl.unlock_belly || (isTentacle && cfg.enable_uterus_xray)) {
@@ -2379,7 +2684,13 @@ export function generateScenePrompts(
       }
       extraNeg = tnExtraNeg;
     } else if (channel === "solo") {
-      actorTags = "1girl, solo";
+      actorTags = isInsectPartner
+        ? joinTags(
+            INSECT_BASE_ACTOR_TAGS,
+            resolveInsectClingTag(sceneId, channel),
+            isPov ? "1.35::pov::" : ""
+          )
+        : "1girl, solo";
       if (stageCode === "before") {
         organTags = joinTags(
           m.anat_pos,
@@ -2434,9 +2745,11 @@ export function generateScenePrompts(
         organProse =
           ", right after withdrawal with thick white cum overflowing and dripping in sticky strings from her parted lower anatomy";
       }
-      partnerProse = "";
+      partnerProse = isInsectPartner ? INSECT_PARTNER_PROSE.default_clinging : "";
       extraNeg = joinTags(
-        "1boy, male, penis, phallus, dildo",
+        isInsectPartner
+          ? "penis, phallus, insect penis, testicles, dildo, sex toy"
+          : "1boy, male, penis, phallus, dildo",
         stageCode === "prolapse" ? "anal prolapse, anal" : ""
       );
     } else if (isManualFemale) {
@@ -2465,6 +2778,15 @@ export function generateScenePrompts(
         );
         partnerProse = " stimulated by the unseen hands of an invisible partner";
         partnerNeg = "1boy, male, male body";
+      } else if (isInsectPartner) {
+        actorTags = joinTags(
+          INSECT_BASE_ACTOR_TAGS,
+          resolveInsectClingTag(sceneId, channel),
+          isPov ? "1.35::pov::" : ""
+        );
+        partnerProse =
+          " while a single winged giant mosquito-fly clings tightly onto her body with six slender jointed legs, teasing her with its flexible proboscis and legs";
+        partnerNeg = "";
       } else {
         actorTags =
           channel === "anal_fingering"
@@ -2474,7 +2796,97 @@ export function generateScenePrompts(
         partnerNeg = "1boy, male, multiple people";
       }
 
-      if (channel === "anal_fingering") {
+      if (isInsectPartner) {
+        const insectManualBase =
+          channel === "anal_fingering"
+            ? "1.4::insect legs teasing anus::, 1.35::proboscis teasing anus::, anus"
+            : channel === "breast_grope"
+              ? "1.4::proboscis sucking nipple::, 1.35::insect legs gripping breasts::"
+              : channel === "grope_fingering"
+                ? "1.4::proboscis sucking nipple::, 1.35::insect legs teasing pussy::"
+                : "1.4::insect legs teasing pussy::, 1.35::proboscis teasing groin::";
+        if (channel === "anal_fingering") {
+          if (stageCode === "before") {
+            organTags = joinTags(insectManualBase, af ? "glistening, sweat" : "");
+          } else if (stageCode === "during") {
+            organTags = joinTags(insectManualBase, "orgasm, climax, trembling, sweat");
+          } else if (stageCode === "after_inside") {
+            organTags = joinTags(insectManualBase, "after orgasm, heavy breathing, trembling, sweat");
+          } else if (stageCode === "prolapse") {
+            organTags = "after anal, 1.5::anal prolapse::, 1.35::prolapse::, anus, trembling, sweat";
+          } else {
+            organTags = "after anal, 1.2::spread anus::, anus, trembling, sweat";
+          }
+        } else if (channel === "breast_grope") {
+          if (stageCode === "before") {
+            organTags = joinTags(insectManualBase, af ? "glistening, sweat" : "");
+          } else if (stageCode === "during") {
+            organTags = joinTags(
+              insectManualBase,
+              "orgasm, climax, trembling, arched back, heavy breathing, glistening skin, sweat"
+            );
+          } else if (stageCode === "after_inside") {
+            organTags = joinTags(
+              insectManualBase,
+              "after orgasm, heavy breathing, trembling, flushed chest, sweat"
+            );
+          } else {
+            organTags =
+              "flushed breasts, erect nipples, 1.25::saliva trail::, glistening skin, heavy breathing, trembling, sweat";
+          }
+        } else {
+          if (stageCode === "before") {
+            organTags = joinTags(
+              m.anat_pos,
+              insectManualBase,
+              af ? wtag("pussy juice", 1.25, f) : ""
+            );
+          } else if (stageCode === "during") {
+            organTags = joinTags(
+              m.anat_pos,
+              insectManualBase,
+              "orgasm, climax, 1.35::female ejaculation::, trembling",
+              wtag("pussy juice", 1.45, f),
+              wtag("squirting", 1.35, f),
+              "pussy juice trail, sweat"
+            );
+          } else if (stageCode === "after_inside") {
+            organTags = joinTags(
+              m.anat_pos,
+              insectManualBase,
+              "after orgasm, heavy breathing, trembling",
+              wtag("pussy juice", 1.45, f),
+              "wet thighs, sweat"
+            );
+          } else if (stageCode === "prolapse") {
+            organTags = joinTags(
+              m.anat_pos,
+              "after sex, 1.55::vaginal prolapse::, 1.35::prolapse::, cervix, trembling",
+              wtag("pussy juice", 1.45, f),
+              wtag("pussy juice trail", 1.45, f),
+              "pussy juice string, wet thighs, sweat"
+            );
+          } else {
+            organTags = joinTags(
+              m.anat_pos,
+              "after sex, 1.0::spread pussy::, trembling",
+              wtag("pussy juice", 1.45, f),
+              wtag("pussy juice trail", 1.45, f),
+              "pussy juice string, wet thighs, sweat"
+            );
+          }
+        }
+        organProse =
+          stageCode === "before"
+            ? ""
+            : stageCode === "during"
+              ? ", trembling in intense climax as fluids spray"
+              : stageCode === "after_inside"
+                ? ", panting softly right after climax"
+                : stageCode === "prolapse"
+                  ? ", leaving a glistening pink prolapse trembling open"
+                  : ", twitching right after intense stimulation";
+      } else if (channel === "anal_fingering") {
         const analSpreadTag = isSelfTouch ? "spreading own ass" : "spreading ass";
         if (stageCode === "before") {
           organTags = joinTags(
@@ -2732,6 +3144,14 @@ export function generateScenePrompts(
         );
         partnerProse = " held in position by an unseen invisible partner";
         partnerNeg = showP ? "male body, male torso, male face" : "1boy, male, male body";
+      } else if (isInsectPartner) {
+        actorTags = joinTags(
+          INSECT_BASE_ACTOR_TAGS,
+          resolveInsectClingTag(sceneId, channel),
+          isPov ? "1.35::pov::" : ""
+        );
+        partnerProse = resolveInsectPartnerProse(sceneId, channel, showP);
+        partnerNeg = "";
       } else {
         actorTags = showP ? "1girl, disembodied penis" : "1girl, solo";
         partnerProse = "";
@@ -3506,7 +3926,11 @@ export function generateScenePrompts(
         }
       }
 
-      const penisNeg = showP ? "" : "penis, phallus, testicles, dildo, sex toy";
+      const penisNeg = showP
+        ? ""
+        : isInsectPartner
+          ? "penis, phallus, insect penis, testicles, dildo, sex toy"
+          : "penis, phallus, testicles, dildo, sex toy";
       const condomExtraNeg =
         condomOn && channel === "vaginal"
           ? stageCode === "during" || stageCode === "after_inside"
@@ -3527,10 +3951,17 @@ export function generateScenePrompts(
         organTags = joinTags(
           organTags,
           hasCatTailInCore ? "" : "1.3::cat tail::",
-          "1.45::tail around penis::, 1.25::tailjob::, prehensile tail"
+          isInsectPartner
+            ? "1.45::tail around insect shaft::, 1.25::tailjob::, prehensile tail"
+            : "1.45::tail around penis::, 1.25::tailjob::, prehensile tail"
         );
-        organProse +=
-          ", while her flexible cat tail instinctively coils and wraps snugly around the withdrawn penis";
+        organProse += isInsectPartner
+          ? ", while her flexible cat tail instinctively coils and wraps snugly around the withdrawn insect shaft"
+          : ", while her flexible cat tail instinctively coils and wraps snugly around the withdrawn penis";
+      }
+
+      if (isInsectPartner) {
+        organTags = transformInsectOrganTags(organTags, sceneId, channel, showP);
       }
     }
 
@@ -3749,10 +4180,21 @@ export function generateScenePrompts(
     ) {
       extraNeg = joinTags(extraNeg, "upside-down, inverted, head at bottom, legs at top, 69, sixty-nine");
       const isMissionaryGroup =
-        channel === "vaginal" && maleCode !== "off" && showP && /^P0[1-7]$/.test(sceneId);
+        channel === "vaginal" &&
+        maleCode !== "off" &&
+        maleCode !== "insect" &&
+        showP &&
+        /^P0[1-7]$/.test(sceneId);
       if (isPov && isMissionaryGroup) {
         poseUsed = joinTags("1.35::missionary::", poseUsed);
       }
+    }
+    if (
+      isInsectPartner &&
+      isPov &&
+      /^(P0[1-7]|P24|P25|P26|P42|P45|P47|P48|P73)$/.test(sceneId)
+    ) {
+      extraNeg = joinTags(extraNeg, "upside-down, inverted, head at bottom, legs at top");
     }
 
     if (
@@ -3825,7 +4267,18 @@ export function generateScenePrompts(
           sceneId
         );
     const remPos = "sweat";
-    const fullNeg = joinTags(extraNeg, transNeg, tailNegUsed);
+    const fullNeg = isInsectPartner
+      ? fitInsectNeg(
+          joinTags(
+            INSECT_BASE_PARTNER_NEG,
+            resolveInsectChannelNeg(sceneId, channel, isManualFemale),
+            stripInsectUcCollisions(extraNeg),
+            stripInsectUcCollisions(transNeg),
+            stripInsectUcCollisions(tailNegUsed)
+          ),
+          420
+        )
+      : joinTags(extraNeg, transNeg, tailNegUsed);
     const creaturePovSpec = isTentacle && isPov ? resolveCreaturePovSpec(sceneId, Boolean(cfg.enable_uterus_xray)) : null;
     const effectivePoseUsed = creaturePovSpec ? creaturePovSpec.poseTags : poseUsed;
     const povLbl = isPov
@@ -3854,6 +4307,26 @@ export function generateScenePrompts(
       } else if (sceneId === "P33") {
         resolvedCoreProse = `${m.name} kneeling on all fours in side profile with her back arched`;
       }
+    } else if (isInsectPartner) {
+      if (sceneId === "P27") {
+        resolvedCoreProse = "lying on her back with both legs raised high and knees drawn toward her chest";
+      } else if (sceneId === "P28") {
+        resolvedCoreProse = "lying on her back facing forward with both knees drawn wide apart in an M-shape";
+      } else if (sceneId === "P40") {
+        resolvedCoreProse = "lying folded on her back with her knees drawn high and wide apart facing forward";
+      } else if (sceneId === "P46") {
+        resolvedCoreProse = "sitting leaned back with her thighs parted wide toward the camera";
+      } else if (sceneId === "P50") {
+        resolvedCoreProse = "kneeling upright with her chest arched forward";
+      } else if (sceneId === "P51") {
+        resolvedCoreProse = "lying on her back with both knees drawn wide apart facing forward";
+      } else if (sceneId === "P33") {
+        resolvedCoreProse = showP
+          ? `${m.name} kneeling on all fours while a single winged giant mosquito-fly clings upside-down beneath her torso with six slender jointed legs and its compound-eyed head and proboscis teasing her pussy while its segmented abdomen extends to her face so its thick fleshy pink insect penis enters her mouth`
+          : `${m.name} kneeling on all fours while a single winged giant mosquito-fly clings upside-down beneath her torso with six slender jointed legs and its compound-eyed head and proboscis teasing her pussy while its segmented abdomen curves toward her face`;
+      }
+      resolvedCoreProse = sanitizeInsectHumanProse(resolvedCoreProse);
+      organProse = sanitizeInsectHumanProse(organProse);
     }
     if (cfg.enable_background && scenePreset.strip_indoor_pose) {
       resolvedCoreProse = resolvedCoreProse
@@ -3861,8 +4334,16 @@ export function generateScenePrompts(
         .replace(/against the glass window in front of her/gi, "braced ahead")
         .replace(/on the floor/gi, "low to the ground");
     }
-    const effectivePartnerProse = rawCoreProse.includes("{name}") ? "" : partnerProse;
-    const baseProseSentence = rawCoreProse.includes("{name}")
+    const effectivePartnerProse = isInsectPartner
+      ? sceneId === "P33"
+        ? ""
+        : partnerProse
+      : rawCoreProse.includes("{name}")
+        ? ""
+        : partnerProse;
+    const proseHasLeadingName =
+      rawCoreProse.includes("{name}") || (isInsectPartner && sceneId === "P33");
+    const baseProseSentence = proseHasLeadingName
       ? `${resolvedCoreProse}${effectivePartnerProse}${organProse}${bgProse}.`
       : `${m.name} ${resolvedCoreProse}${effectivePartnerProse}${organProse}${bgProse}.`;
     const proseSentence = creaturePovSpec
@@ -4283,7 +4764,9 @@ export function generateScenePrompts(
         .replace(/^[ ,]+|[ ,]+$/g, "");
     }
 
-    const soloSpreadMode = resolveSoloSpreadMode(cfg);
+    const soloInsectOtherActive =
+      Boolean(cfg.enable_solo_insect_mode) && isSoloInsectEligibleScene(sceneId);
+    const soloSpreadMode = soloInsectOtherActive ? "off" : resolveSoloSpreadMode(cfg);
     const isSoloSpreadEligibleScene =
       (tpl.is_onsen_scene && !tpl.is_onsen_duo) ||
       (tpl.is_car_scene && Boolean(tpl.is_car_solo)) ||
@@ -4731,6 +5214,9 @@ export function generateScenePrompts(
     }
     if (tpl.allow_text_ui) {
       sfStyleUnblock.add("text");
+    }
+    if (/\bdepth of field\b/i.test(tpl.framing_tags) || /\bdepth of field\b/i.test(tpl.light_tags)) {
+      sfStyleUnblock.add("depth of field");
     }
     if (!isExplicitDedicatedLight && tpl.kitchen_light_mode === "doorway_blind_slit") {
       sfStyleUnblock.add("depth of field");
@@ -5383,7 +5869,7 @@ export function generateScenePrompts(
         tpl.is_beach_scene
       ) {
         const effectiveSoloPrecoital = Boolean(tpl.is_precoital_invite && !soloSpreadCumActive);
-        if (cfg.enable_condom) {
+        if (cfg.enable_condom && !soloInsectOtherActive) {
           soloCondomTags = effectiveSoloPrecoital
             ? "1.5::condom packet::, 1.45::holding condom::, foil condom wrapper"
             : "1.55::used condom::, 1.45::cum in condom::";
@@ -5468,7 +5954,9 @@ export function generateScenePrompts(
                               "",
                               tpl.id
                             )
-                        : "";
+                        : !tpl.no_face_pov && exprCtrl.active
+                          ? exprCtrl.pos_tags_str
+                          : "";
 
       const carSoloChestGuard =
         (tpl.is_car_solo || tpl.is_matsuri_solo) && useSceneOutfit && tpl.chest_covered
@@ -5574,19 +6062,114 @@ export function generateScenePrompts(
         }
       }
 
+      let effectiveFramingOut = effectiveFramingTags;
+      let envAndPropsOut = envAndPropsUsed;
+      let outfitTagsOut = outfitTags;
+      let soloSceneExprOut = soloSceneExprTags;
+      let genderActionOut = genderActionTags;
+      let soloInsectPrefix = "";
+      let soloInsectBadge = "";
+
+      if (soloInsectOtherActive) {
+        soloInsectBadge = " · [🦟虫子忍耐]";
+        // Generalized beckoning anti-middle-finger sanitizer across CAR21, CAR25, ONS27
+        if (sceneId === "CAR21" || sceneId === "CAR25" || sceneId === "ONS27") {
+          effectiveFramingOut = sanitizeSoloBeckoningTags(effectiveFramingOut, sceneId);
+          envAndPropsOut = sanitizeSoloBeckoningTags(envAndPropsOut, sceneId);
+          genderActionOut = sanitizeSoloBeckoningTags(genderActionOut, sceneId);
+        }
+        // Clothed barrier unblock & injection (BCH18/BCH19 bikini aside, AFD14 skirt lift)
+        if ((sceneId === "BCH18" || sceneId === "BCH19") && !/\bbikini aside\b/i.test(outfitTagsOut)) {
+          outfitTagsOut = joinTags(outfitTagsOut, "bikini aside");
+        }
+        if (sceneId === "AFD14" && !/\bskirt lift\b/i.test(outfitTagsOut)) {
+          outfitTagsOut = joinTags(outfitTagsOut, "skirt lift");
+        }
+        // SF15/PL11 self-spread hand conflicts, CV01/CV07 object insertion conflicts & contradictory post-coital tags
+        const specialStrip = new Set<string>([
+          "after sex",
+          "after vaginal",
+          "after anal",
+          "aftermath",
+        ]);
+        if (sceneId === "SF15" || sceneId === "PL11") {
+          specialStrip.add("spread pussy");
+          specialStrip.add("spreading own pussy");
+          specialStrip.add("fingers of both hands gently spreading wet labia");
+          specialStrip.add("own hands between legs");
+        }
+        if (sceneId === "CV01" || sceneId === "CV07") {
+          specialStrip.add("object insertion");
+        }
+        if (!tpl.no_face_pov) {
+          for (const na of exprCtrl.neg_add) {
+            specialStrip.add(na.toLowerCase());
+          }
+        }
+        effectiveFramingOut = stripSoloInsectConflictingTags(effectiveFramingOut, specialStrip);
+        envAndPropsOut = stripSoloInsectConflictingTags(envAndPropsOut, specialStrip);
+        genderActionOut = stripSoloInsectConflictingTags(genderActionOut, specialStrip);
+        if (tpl.no_face_pov) {
+          soloSceneExprOut = "subtle tremor lines";
+        } else {
+          soloSceneExprOut = exprCtrl.active ? exprCtrl.pos_tags_str : stripSoloInsectConflictingTags(soloSceneExprOut, specialStrip);
+        }
+
+        const isRearOrProneOther = SOLO_INSECT_REAR_PRONE_RE.test(
+          joinTags(effectiveFramingOut, genderActionOut, tpl.female_tags)
+        );
+        soloInsectPrefix = joinTags(
+          SOLO_INSECT_CORE_CREATURE_TAGS,
+          buildSoloInsectClingTags(isRearOrProneOther, genderMode)
+        );
+
+        const extraUnblockUc: string[] = [];
+        if (sceneId === "BCH18" || sceneId === "BCH19") extraUnblockUc.push("bikini aside");
+        if (sceneId === "AFD14") extraUnblockUc.push("skirt lift");
+        const soloInsectBaseUcForGender = buildSoloInsectBaseUcForGender(genderMode);
+        const cleanedOtherNeg = stripSoloInsectSceneUc(fullNeg, [
+          ...extraUnblockUc,
+          ...(genderMode === "femboy"
+            ? ["1boy", "male", "human male", "male body", "male torso", "human hands", "human penis", "testicles", "balls", "scrotum", "anal", "anal penetration"]
+            : genderMode === "futa_with_balls"
+              ? ["human penis", "testicles", "balls", "scrotum"]
+              : genderMode === "futa_no_balls"
+                ? ["human penis"]
+                : []),
+        ]);
+        fullNeg = fitInsectNeg(
+          joinTags(
+            soloInsectBaseUcForGender,
+            !tpl.no_face_pov ? exprCtrl.neg_add.join(", ") : "",
+            cleanedOtherNeg
+          ),
+          420
+        );
+      }
+
       const sfLightProseTail = !transBg && useSfDedicatedLight && tpl.light_prose ? ` ${tpl.light_prose}` : "";
       const baseSoloProse = soloXrayProse
         ? `${genderProse.replace(/\.+\s*$/, "")},${soloXrayProse}`
         : genderProse;
-      const proseBody = cfg.enable_t5_prose
-        ? baseSoloProse.includes("{name}")
-          ? `${baseSoloProse.replace(/\{name\}/g, m.name)}${sfLightProseTail}${transBg ? " Isolated on a transparent background." : ""}`
-          : /^(?:High-angle|Low-angle|Steep low-angle|Low cushion-level|Ground-level|First-person|Overhead|Frontal low-angle|Low eye-level|Low frontal|Low rear-side|Low rear|Low POV|Driver-doorway|Driver|Midnight|Rear)\b/i.test(
-              baseSoloProse
+      const proseBody = soloInsectOtherActive
+        ? cfg.enable_t5_prose
+          ? buildSoloInsectProse(
+              m.name,
+              exprCtrl.prose_clause,
+              SOLO_INSECT_REAR_PRONE_RE.test(joinTags(effectiveFramingOut, genderActionOut, tpl.female_tags)),
+              Boolean(tpl.no_face_pov),
+              genderMode === "femboy"
             )
-            ? `${baseSoloProse.replace(/\b(as|where) (?:she|he)\b/i, `$1 ${m.name}`)}${sfLightProseTail}${transBg ? " Isolated on a transparent background." : ""}`
-            : `${m.name} ${baseSoloProse}${sfLightProseTail}${transBg ? " Isolated on a transparent background." : ""}`
-        : "";
+          : ""
+        : cfg.enable_t5_prose
+          ? baseSoloProse.includes("{name}")
+            ? `${baseSoloProse.replace(/\{name\}/g, m.name)}${sfLightProseTail}${transBg ? " Isolated on a transparent background." : ""}`
+            : /^(?:High-angle|Low-angle|Steep low-angle|Low cushion-level|Ground-level|First-person|Overhead|Frontal low-angle|Low eye-level|Low frontal|Low rear-side|Low rear|Low POV|Driver-doorway|Driver|Midnight|Rear)\b/i.test(
+                baseSoloProse
+              )
+              ? `${baseSoloProse.replace(/\b(as|where) (?:she|he)\b/i, `$1 ${m.name}`)}${sfLightProseTail}${transBg ? " Isolated on a transparent background." : ""}`
+              : `${m.name} ${baseSoloProse}${sfLightProseTail}${transBg ? " Isolated on a transparent background." : ""}`
+          : "";
       const camBadge = tpl.is_beach_scene
         ? "🏖️海滩野餐单人"
         : tpl.is_matsuri_scene
@@ -5620,19 +6203,20 @@ export function generateScenePrompts(
           ? ""
           : ` · [${tpl.light_badge}]`;
 
-      // V5 Golden Positional Order: First-slot camera/mirror/UI framing right after actorTags!
+      // V5 Golden Positional Order: First-slot camera/mirror/UI framing -> charCoreUsed -> soloInsectPrefix!
       const pOther = joinTags(
         headUsed,
         actorTags,
-        effectiveFramingTags,
+        effectiveFramingOut,
         charCoreUsed,
-        envAndPropsUsed,
-        outfitTags,
-        soloSceneExprTags,
+        soloInsectPrefix,
+        envAndPropsOut,
+        outfitTagsOut,
+        soloSceneExprOut,
         "rating:explicit, nsfw, uncensored",
         soloCondomTags,
         soloXrayTags,
-        genderActionTags,
+        genderActionOut,
         proseBody,
         wrapTailNeg(m, fullNeg, negOn)
       );
@@ -5642,7 +6226,7 @@ export function generateScenePrompts(
           ? " · [🫶掰开差分]"
           : "";
       results.push({
-        subTitle: `【${tpl.id} · ${tpl.title} · ${camBadge}${sfLightBadge}${genderBadge}${soloSpreadBadge}${soloCondomBadge}${soloXrayBadge}】`,
+        subTitle: `【${tpl.id} · ${tpl.title} · ${camBadge}${sfLightBadge}${genderBadge}${soloInsectBadge}${soloSpreadBadge}${soloCondomBadge}${soloXrayBadge}】`,
         canvas: tpl.canvas,
         prompt: pOther,
       });
@@ -5986,10 +6570,12 @@ export function generateScenePrompts(
     sceneId in MULTI_ANGLE_TEMPLATES ||
     sceneId === "FREE" ||
     POS_MALE_MODE_PRESETS[cfg.pos_male_mode] === "off" ||
-    POS_MALE_MODE_PRESETS[cfg.pos_male_mode] === "invisible";
+    POS_MALE_MODE_PRESETS[cfg.pos_male_mode] === "invisible" ||
+    POS_MALE_MODE_PRESETS[cfg.pos_male_mode] === "insect";
   const maxPosBudget = isSoloOrCreatureScene
     ? Math.max(280, Math.min(504, rawLimit))
     : Math.max(280, Math.min(rawLimit >= 490 ? 486 : rawLimit, 504));
+  const protectedIdentityTags = buildProtectedIdentityTagSet(cfg);
 
   // Post-pass 4.5: Global Lighting Prose & Badge pass (preserves activeLight.prose 100% intact even when trimming scene prose)
   const activeLight = resolveLightingPresetEntry(cfg.lighting_preset);
@@ -6323,7 +6909,8 @@ export function generateScenePrompts(
             const trimmedSceneOnly = enforcePositiveTokenBudget(
               `${rawPrefix}${negTail}`,
               sceneTarget,
-              false
+              false,
+              protectedIdentityTags
             );
             const trimmedPrefix = trimmedSceneOnly
               .replace(/(?:,\s*)?(-(?:[1-9]\d*(?:\.\d+)?)::[\s\S]*?::)/g, "")
@@ -6339,7 +6926,9 @@ export function generateScenePrompts(
             }
             sceneTarget -= 4;
           }
-          nextPrompt = fitted || enforcePositiveTokenBudget(candidate, effectiveLightBudget);
+          nextPrompt =
+            fitted ||
+            enforcePositiveTokenBudget(candidate, effectiveLightBudget, true, protectedIdentityTags);
         }
       } else if (cwSuffix && !nextPrompt.startsWith("[Base Prompt]")) {
         const negBlocks1: string[] = [];
@@ -6354,7 +6943,7 @@ export function generateScenePrompts(
         nextPrompt =
           countPromptT5Tokens(cand).api_pos_tokens <= maxPosBudget
             ? cand
-            : enforcePositiveTokenBudget(cand, maxPosBudget);
+            : enforcePositiveTokenBudget(cand, maxPosBudget, true, protectedIdentityTags);
       }
       return {
         ...item,
@@ -6450,7 +7039,7 @@ export function generateScenePrompts(
       ...item,
       subTitle: nextSubTitle,
       canvas: nextCanvas,
-      prompt: enforcePositiveTokenBudget(candidate, effectiveItemCap),
+      prompt: enforcePositiveTokenBudget(candidate, effectiveItemCap, true, protectedIdentityTags),
     };
   });
 
@@ -11463,7 +12052,7 @@ function resolveUterusXraySpec(
     const hasPartnerOrgan = Boolean(cfg.pos_show_penis) && maleCode !== "off";
 
     if (ch === "vaginal") {
-      if (cfg.enable_condom) {
+      if (cfg.enable_condom && maleCode !== "off" && maleCode !== "insect") {
         if (stageCode === "during" || stageCode === "after_inside") {
           // Already injected full womb x-ray + ballooning condom inside uterus in main vaginal condom branch
           return null;
@@ -11903,14 +12492,62 @@ function measureEffectivePosTokens(rawPrompt: string): number {
   return countPromptT5Tokens(applySmartQualitySuffix(posPrompt, true)).api_pos_tokens;
 }
 
+function buildProtectedIdentityTagSet(cfg: CharacterConfig): Set<string> {
+  const protectedSet = new Set<string>([
+    "1girl",
+    "1boy",
+    "2girls",
+    "2boys",
+    "solo",
+    "hetero",
+    "yaoi",
+    "yuri",
+    "otoko no ko",
+    "crossdressing",
+    "genderbend",
+    "futanari",
+    "futa without balls",
+    "futa with balls",
+    "giant insect",
+    "giant mosquito",
+    "giant fly",
+    "single giant insect",
+    "translucent veined insect wings",
+    "spread wings",
+    "compound eyes",
+    "six jointed insect legs",
+    "clinging between thighs",
+    "clinging to back",
+    "thick fleshy pink insect penis",
+    "compact fleshy pink insect penis",
+  ]);
+  for (const rawField of [cfg.char_tag || "", cfg.extra_char_tags || ""]) {
+    for (const seg of splitTopLevelCommaSegments(rawField)) {
+      const bare = stripWeightPrefix(seg);
+      if (bare) protectedSet.add(bare);
+    }
+  }
+  return protectedSet;
+}
+
 function enforcePositiveTokenBudget(
   rawPrompt: string,
   maxPosTokens = 510,
-  allowTagTrim = true
+  allowTagTrim = true,
+  protectedBareTags?: Set<string>
 ): string {
   if (measureEffectivePosTokens(rawPrompt) <= maxPosTokens) {
     return rawPrompt;
   }
+
+  const isProtectedSegment = (seg: string): boolean => {
+    const bare = stripWeightPrefix(seg);
+    if (!bare) return false;
+    if (protectedBareTags?.has(bare)) return true;
+    if (bare.startsWith("artist:") || bare.startsWith("year ")) return true;
+    if (/\([^)]+\)\s*$/.test(bare) && !/\bmedium\)$/.test(bare)) return true;
+    return false;
+  };
 
   // Handle structured [Base Prompt] + [Character N] prompts by trimming [Base Prompt] tail prose/tags
   // while keeping [Character N] blocks intact.
@@ -11928,7 +12565,7 @@ function enforcePositiveTokenBudget(
         measureEffectivePosTokens(`[Base Prompt]\nmasterpiece${charSections}`) - baseSoloTokenCost
       );
       const baseBudget = Math.max(120, maxPosTokens - charOverhead);
-      const trimmedBase = enforcePositiveTokenBudget(baseBody, baseBudget, allowTagTrim);
+      const trimmedBase = enforcePositiveTokenBudget(baseBody, baseBudget, allowTagTrim, protectedBareTags);
       const rebuilt = `${baseHeader}${trimmedBase}${charSections}`;
       if (measureEffectivePosTokens(rebuilt) <= maxPosTokens) {
         return rebuilt;
@@ -11936,7 +12573,7 @@ function enforcePositiveTokenBudget(
       // Fine-tune by tightening baseBudget step-by-step if rounding left 1~5 tokens over
       let tight = baseBudget - 6;
       while (tight >= 80) {
-        const cand = `${baseHeader}${enforcePositiveTokenBudget(baseBody, tight, allowTagTrim)}${charSections}`;
+        const cand = `${baseHeader}${enforcePositiveTokenBudget(baseBody, tight, allowTagTrim, protectedBareTags)}${charSections}`;
         if (measureEffectivePosTokens(cand) <= maxPosTokens) {
           return cand;
         }
@@ -12039,10 +12676,11 @@ function enforcePositiveTokenBudget(
         return tagsWithoutCw;
       }
     }
-    // Extreme custom-tag overflow fallback: drop unweighted >=5-word descriptive clauses first so weighted `w::...::` & short env tags survive
+    // Extreme custom-tag overflow fallback: drop unweighted >=5-word descriptive clauses first so weighted `w::...::` & short env tags survive (NEVER delete protected identity/actor/insect tags!)
     const tagTokens = splitTopLevelCommaSegments(tagsPart);
     for (let idx = tagTokens.length - 1; idx >= 6 && tagTokens.length > 10; idx--) {
       const seg = tagTokens[idx];
+      if (isProtectedSegment(seg)) continue;
       if (!seg.includes("::") && seg.trim().split(/\s+/).length >= 5) {
         tagTokens.splice(idx, 1);
         const shrunk = rebuild(tagTokens.join(", "), false);
@@ -12051,8 +12689,9 @@ function enforcePositiveTokenBudget(
         }
       }
     }
-    while (tagTokens.length > 10) {
-      tagTokens.pop();
+    for (let idx = tagTokens.length - 1; idx >= 6 && tagTokens.length > 10; idx--) {
+      if (isProtectedSegment(tagTokens[idx])) continue;
+      tagTokens.splice(idx, 1);
       const shrunk = rebuild(tagTokens.join(", "), false);
       if (measureEffectivePosTokens(shrunk) <= maxPosTokens) {
         return shrunk;
@@ -12061,7 +12700,7 @@ function enforcePositiveTokenBudget(
     return tagsOnlyCand;
   }
 
-  // No trailing T5 prose present: if tags alone still exceed maxPosTokens, drop trailing cw & unweighted >=5-word clauses first
+  // No trailing T5 prose present: if tags alone still exceed maxPosTokens, drop trailing cw & unweighted >=5-word clauses first (NEVER delete protected identity/actor/insect tags!)
   if (allowTagTrim) {
     if (trailingCwBlocks.length > 0) {
       const noCw = rebuild(posOnly, false);
@@ -12072,6 +12711,7 @@ function enforcePositiveTokenBudget(
     const tagTokens = splitTopLevelCommaSegments(posOnly);
     for (let idx = tagTokens.length - 1; idx >= 6 && tagTokens.length > 10; idx--) {
       const seg = tagTokens[idx];
+      if (isProtectedSegment(seg)) continue;
       if (!seg.includes("::") && seg.trim().split(/\s+/).length >= 5) {
         tagTokens.splice(idx, 1);
         const shrunk = rebuild(tagTokens.join(", "), false);
@@ -12080,8 +12720,9 @@ function enforcePositiveTokenBudget(
         }
       }
     }
-    while (tagTokens.length > 10) {
-      tagTokens.pop();
+    for (let idx = tagTokens.length - 1; idx >= 6 && tagTokens.length > 10; idx--) {
+      if (isProtectedSegment(tagTokens[idx])) continue;
+      tagTokens.splice(idx, 1);
       const shrunk = rebuild(tagTokens.join(", "), false);
       if (measureEffectivePosTokens(shrunk) <= maxPosTokens) {
         return shrunk;
@@ -12090,6 +12731,551 @@ function enforcePositiveTokenBudget(
   }
 
   return rawPrompt;
+}
+
+const INSECT_BASE_ACTOR_TAGS =
+  "1girl, solo, 1.6::giant insect::, 1.5::giant mosquito::, 1.45::giant fly::, single giant insect, 1.4::translucent veined insect wings::, spread wings, compound eyes, six jointed insect legs";
+
+const INSECT_BASE_PARTNER_NEG =
+  "small bugs, small insects, insect swarm, multiple insects, tiny bugs, ants, maggots, worms, insect girl, monster girl, wings on girl, insect legs on girl, bug on head, insect on head, human male, 1boy, male body, male torso, human hands, human penis, multiple boys, 2boys, extra human arms, extra human legs, gore, blood, rotting";
+
+const INSECT_UC_COLLISION_STRIP = new Set([
+  "extra legs",
+  "fly",
+  "insect",
+  "insects",
+  "bugs",
+  "realistic insects",
+]);
+
+const INSECT_POSE_STRIP_SET = new Set([
+  "pov hands",
+  "male hands",
+  "pov crotch",
+  "boy on top",
+  "missionary",
+  "cowgirl position",
+  "reverse cowgirl",
+  "girl on top",
+  "straddling",
+  "reverse straddle",
+  "upright straddle",
+  "riding",
+  "kneeling over waist",
+  "sitting on lap",
+  "sitting on lap from behind",
+  "back against chest",
+  "held from behind",
+  "grabbing thigh",
+  "grabbing thighs",
+  "grabbing ankles",
+  "grabbing waist",
+  "grabbing another's hip",
+  "grabbing hips",
+  "grabbing ass",
+  "grabbing another's breast",
+  "holding hips",
+  "holding thighs",
+  "holding leg",
+  "holding raised leg",
+  "holding raised thigh",
+  "holding wrists",
+  "wrists held",
+  "arms around neck",
+  "hands on another's thighs",
+  "hands on head",
+  "hands on hair",
+  "hands resting on hair",
+  "hands on ass",
+  "partner hands spreading glutes",
+  "spreading another's ass",
+  "partner standing at side",
+  "partner standing at knee height",
+  "partner straddling ribcage",
+]);
+
+const INSECT_OVERSIZE_ANATOMY_UC = [
+  "hyper penis",
+  "giant penis",
+  "oversized penis",
+  "huge testicles",
+];
+
+const INSECT_CLING_TAGS = {
+  frontal_supine_cowgirl_standing: "1.45::insect legs clinging onto torso::, gripping thighs",
+  rear_doggy_reverse_cowgirl_spooning: "1.45::insect legs clinging onto back::, gripping waist",
+  oral_and_chest_inverted: "1.45::insect legs clinging onto chest::, gripping shoulders",
+  foot_and_leg: "1.45::insect legs clinging onto knees::, gripping thighs",
+  side_limb_armpit_kneepit: "1.45::insect legs clinging onto body::, gripping limbs",
+} as const;
+
+const INSECT_PARTNER_PROSE = {
+  frontal_supine:
+    " while a single winged giant mosquito-fly clings tightly onto her front torso and thighs with six slender jointed legs, penetrating from the front",
+  frontal_cowgirl_clinging:
+    " while a single winged giant mosquito-fly clings tightly onto her front chest and belly with six slender jointed legs, curving its segmented abdomen down to penetrate from the front",
+  reverse_cowgirl_back_clinging:
+    " while a single winged giant mosquito-fly clings tightly onto her back and shoulders with six slender jointed legs, curving its segmented abdomen down to penetrate from behind",
+  rear_doggy_spooning:
+    " while a single winged giant mosquito-fly clings tightly onto her back and waist with six slender jointed legs, penetrating from behind",
+  oral_inverted_chest_clinging:
+    " while a single winged giant mosquito-fly clings upside-down on her chest with six slender jointed legs and compound-eyed head down near her belly while its raised segmented abdomen extends its thick fleshy pink insect penis from the abdomen tip into her mouth",
+  chest_hair_hand_inverted_clinging:
+    " while a single winged giant mosquito-fly clings upside-down on her waist with six slender jointed legs and compound-eyed head down near her lap while its raised segmented abdomen extends its thick fleshy pink insect penis upward from the abdomen tip",
+  foot_knee_clinging:
+    " while a single winged giant mosquito-fly clings onto her knees with six slender jointed legs and spread wings with its compact fleshy pink insect penis tucked cleanly between her bare soles",
+  default_clinging:
+    " while a single winged giant mosquito-fly clings tightly onto her body with six slender jointed legs",
+} as const;
+
+function resolveInsectClingTag(sceneId: string, channel: string): string {
+  if (
+    channel === "oral" ||
+    channel === "oral_cheek" ||
+    channel === "oral_lick" ||
+    channel === "oral_deep" ||
+    channel === "chest" ||
+    channel === "paizuri_oral" ||
+    channel === "hairjob" ||
+    channel === "hand" ||
+    channel === "breast_grope"
+  ) {
+    return INSECT_CLING_TAGS.oral_and_chest_inverted;
+  }
+  if (channel === "foot" || channel === "foot_single") {
+    return INSECT_CLING_TAGS.foot_and_leg;
+  }
+  if (channel === "armpit" || channel === "knee_pit" || channel === "thigh") {
+    return INSECT_CLING_TAGS.side_limb_armpit_kneepit;
+  }
+  if (
+    /^(P12|P13|P15|P17|P18|P19|P20|P21|P22|P23|P29|P38|P44|P49|P72|P74|P75|P76|P77)$/.test(
+      sceneId
+    )
+  ) {
+    return INSECT_CLING_TAGS.rear_doggy_reverse_cowgirl_spooning;
+  }
+  return INSECT_CLING_TAGS.frontal_supine_cowgirl_standing;
+}
+
+function resolveInsectChannelNeg(
+  sceneId: string,
+  channel: string,
+  isManualFemale: boolean
+): string {
+  const parts: string[] = [];
+  if (
+    /^(P12|P13|P15|P17|P18|P19|P20|P21|P22|P23|P29|P38|P44|P72|P74|P75|P76)$/.test(
+      sceneId
+    )
+  ) {
+    parts.push("3 legs, extra feet, disembodied foot, floating foot, socks, boots");
+  }
+  if (
+    sceneId === "P33" ||
+    channel === "oral" ||
+    channel === "oral_cheek" ||
+    channel === "oral_lick" ||
+    channel === "oral_deep" ||
+    channel === "chest" ||
+    channel === "paizuri_oral" ||
+    channel === "hairjob" ||
+    channel === "hand"
+  ) {
+    parts.push("penis from head, mouth proboscis");
+  }
+  if (channel === "foot" || channel === "foot_single") {
+    parts.push(
+      "tentacles, tentacle wrap, vines, ropes, strings wrapped around penis, oversized penis, hyper penis, long worm"
+    );
+  }
+  if (isManualFemale) {
+    parts.push("male hand, human fingers, penis, phallus, insect penis, testicles, dildo, sex toy");
+  }
+  return joinTags(...parts);
+}
+
+function resolveInsectPartnerProse(sceneId: string, channel: string, showP: boolean): string {
+  if (!showP) {
+    return INSECT_PARTNER_PROSE.default_clinging;
+  }
+  if (/^(P08|P09|P10|P11|P14|P16|P34)$/.test(sceneId)) {
+    return INSECT_PARTNER_PROSE.frontal_cowgirl_clinging;
+  }
+  if (/^(P12|P13|P15|P74)$/.test(sceneId)) {
+    return INSECT_PARTNER_PROSE.reverse_cowgirl_back_clinging;
+  }
+  if (
+    /^(P17|P18|P19|P20|P21|P22|P23|P29|P72|P75|P76)$/.test(sceneId) &&
+    (channel === "vaginal" || channel === "anal")
+  ) {
+    return INSECT_PARTNER_PROSE.rear_doggy_spooning;
+  }
+  if (channel === "oral" || channel === "oral_cheek" || channel === "oral_deep") {
+    return INSECT_PARTNER_PROSE.oral_inverted_chest_clinging;
+  }
+  if (
+    channel === "oral_lick" ||
+    channel === "chest" ||
+    channel === "paizuri_oral" ||
+    channel === "hairjob" ||
+    channel === "hand"
+  ) {
+    return INSECT_PARTNER_PROSE.chest_hair_hand_inverted_clinging;
+  }
+  if (channel === "foot" || channel === "foot_single") {
+    return INSECT_PARTNER_PROSE.foot_knee_clinging;
+  }
+  if (channel === "vaginal" || channel === "anal") {
+    return INSECT_PARTNER_PROSE.frontal_supine;
+  }
+  return INSECT_PARTNER_PROSE.default_clinging;
+}
+
+function transformInsectOrganTags(
+  rawOrganTags: string,
+  sceneId: string,
+  channel: string,
+  showP: boolean
+): string {
+  const isFootChannel = channel === "foot" || channel === "foot_single";
+  const insectPenisAnchor = isFootChannel
+    ? "1.45::compact fleshy pink insect penis::"
+    : "1.45::thick fleshy pink insect penis::";
+  const subMap: Record<string, string> = {
+    penis: insectPenisAnchor,
+    "lips around penis": "lips around insect shaft",
+    "lips sealed around penis": "lips sealed around insect shaft",
+    "penis in mouth": "1.45::thick fleshy pink insect penis::, insect penis in mouth",
+    "penis in ass": "1.45::thick fleshy pink insect penis::, insect penis in ass",
+    "licking penis": "1.4::licking fleshy pink insect penis::",
+    "tongue on penis": "tongue on insect shaft",
+    "shaft lick": "licking insect shaft",
+    "stepping on penis": "sole pressing insect shaft",
+    "sole on penis": "sole pressing insect shaft",
+    "clamping penis in armpit": "clamping insect shaft in armpit",
+    "penis behind knee": "1.45::insect shaft behind knee::",
+    "hair wrapped around penis": "1.4::hair wrapped around insect shaft::",
+    "penis on stomach": "1.45::insect shaft on stomach::",
+    "cum on penis": "cum on insect penis",
+  };
+  const stripSet = new Set([
+    "licking testicles",
+    "testicles",
+    "disembodied penis",
+    ...(sceneId === "P33" ? ["cunnilingus", "tongue on pussy", "licking pussy"] : []),
+  ]);
+
+  const out: string[] = [];
+  for (const seg of splitTopLevelCommaSegments(rawOrganTags)) {
+    const bare = stripWeightPrefix(seg);
+    if (!bare || stripSet.has(bare)) continue;
+    if (bare in subMap) {
+      if (showP) {
+        for (const piece of splitTopLevelCommaSegments(subMap[bare])) {
+          if (piece) out.push(piece);
+        }
+      }
+      continue;
+    }
+    out.push(seg);
+  }
+
+  if (sceneId === "P33") {
+    out.push("proboscis teasing pussy");
+  }
+
+  // Front-anchor insect penis (+ compact foot contact tag) when showP is active
+  if (showP) {
+    const filtered = out.filter((seg) => {
+      const bare = stripWeightPrefix(seg);
+      return (
+        bare !== "thick fleshy pink insect penis" &&
+        bare !== "compact fleshy pink insect penis" &&
+        !(channel === "foot" && bare === "clamped between bare soles") &&
+        !(channel === "foot_single" && bare === "sole pressing insect shaft")
+      );
+    });
+    const frontTags =
+      channel === "foot"
+        ? [insectPenisAnchor, "clamped between bare soles"]
+        : channel === "foot_single"
+          ? [insectPenisAnchor, "sole pressing insect shaft"]
+          : [insectPenisAnchor];
+    return deduplicateCommaTags([...frontTags, ...filtered].join(", "));
+  }
+  return deduplicateCommaTags(out.join(", "));
+}
+
+function sanitizeInsectHumanProse(prose: string): string {
+  if (!prose) return "";
+  return prose
+    .replace(/POV from his groin/gi, "Low-angle POV from below")
+    .replace(/First-person POV from the man's lower torso/gi, "Low-angle POV from below")
+    .replace(/around his waist/gi, "wide open")
+    .replace(/around his shaft/gi, "around the fleshy pink insect penis")
+    .replace(/his erect penis/gi, "the thick fleshy pink insect penis")
+    .replace(/against the standing viewer's chest|against the viewer's chest/gi, "leaned back")
+    .replace(/reverse straddling posture|reverse straddle/gi, "kneeling upright from behind")
+    .replace(/straddling on top/gi, "sitting upright with knees spread wide")
+    .replace(/on a lap/gi, "upright with thighs spread wide")
+    .replace(
+      /with both wrists held and her arms pulled firmly behind her back/gi,
+      "with her arms drawn back"
+    )
+    .replace(/held closely from behind with her back pressed against chest/gi, "sitting leaned back")
+    .replace(/held closely from behind/gi, "kneeling upright")
+    .replace(/cradled from behind under both knees/gi, "lying on her back")
+    .replace(/while gripping wrists/gi, "with her chin tilted back")
+    .replace(
+      /while fingers part her glutes and tease deeply into her rear entrance/gi,
+      "with her glutes parted"
+    );
+}
+
+function stripInsectUcCollisions(neg: string): string {
+  if (!neg) return "";
+  return neg
+    .split(",")
+    .map((t) => t.trim())
+    .filter((t) => Boolean(t) && !INSECT_UC_COLLISION_STRIP.has(t.toLowerCase()))
+    .join(", ");
+}
+
+function fitInsectNeg(rawNeg: string, cap = 420): string {
+  const dedup = deduplicateCommaTags(rawNeg);
+  if (encodeT5Len(dedup) <= cap) return dedup;
+  const parts = dedup
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (parts.length <= 20) return parts.join(", ");
+  let lo = 20;
+  let hi = parts.length;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (encodeT5Len(parts.slice(0, mid).join(", ")) <= cap) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return parts.slice(0, lo).join(", ");
+}
+
+const SOLO_INSECT_DEFAULT_EXPR_KEY = "🦟 C · 强装镇定·微抿唇眼角泛潮（虫子忍耐默认 · 微颤）";
+
+const HABITUATED_CLIMAX_EXPR_CODES = new Set([
+  "composed",
+  "torogao",
+  "smug",
+  "dazed",
+  "trance_hearts",
+]);
+
+const SOLO_INSECT_CORE_CREATURE_TAGS =
+  "1.6::giant insect::, 1.5::giant mosquito::, 1.45::giant fly::, single giant insect, 1.4::translucent veined insect wings::, spread wings, compound eyes, six jointed insect legs";
+
+const SOLO_INSECT_BASE_UC =
+  "small bugs, small insects, insect swarm, multiple insects, tiny bugs, insect girl, monster girl, wings on girl, insect legs on girl, bug on head, insect on head, disconnected insect legs, detached penis, floating penis, disembodied penis, human male, 1boy, male body, male torso, human hands, human penis, multiple boys, 2boys, extra human arms, extra human legs, gore, blood, rotting";
+
+const SOLO_INSECT_REAR_PRONE_RE =
+  /\b(from behind|rear view|back view|looking back|three-quarter rear|rear-three-quarter|rear focus|pussy from behind|on stomach|lying on stomach|prone)\b/i;
+
+const SOLO_INSECT_STRIP_SCENE_UC = new Set([
+  "penis",
+  "phallus",
+  "sex",
+  "vaginal",
+  "vaginal penetration",
+  "penetration",
+  "insertion",
+  "creampie",
+  "internal cumshot",
+  "extra legs",
+  "fly",
+  "insect",
+  "insects",
+  "bugs",
+  "realistic insects",
+  "thick penis",
+  "monster penis",
+  "large penis",
+  "huge penis",
+  "cum",
+  "semen",
+  "cum in pussy",
+  "cum overflow",
+  "cumdrip",
+  "after sex",
+  "nsfw",
+]);
+
+const SOLO_INSECT_STRIP_CONFLICTING_EXPR = new Set([
+  "big grin",
+  "laughing",
+  "crying",
+  "tears",
+  "teary eyes",
+  "sobbing",
+  "screaming",
+  "pained",
+  "sweet teasing smile",
+  "inviting smile",
+  "secretive smile",
+  "relaxed smile",
+  "gentle smile",
+  "shy smile",
+  "shy blush",
+  "playful cheerful expression",
+  "relaxed cheerful smile",
+  "teasing smile",
+  "grin",
+  "smug",
+  "evil smile",
+  "smirk",
+  "mesugaki",
+  "naughty face",
+  "jitome",
+  "wink",
+  "one eye closed",
+  "open mouth",
+  "tongue out",
+  "smile",
+  "frown",
+  "sad",
+  "ahegao",
+  "rolling eyes",
+  "crossed eyes",
+  "parted lips",
+  "closed mouth",
+  "clenched lips",
+  "slight smile",
+  "slight frown",
+  "happy",
+  "cheerful",
+  "playful",
+]);
+
+function buildSoloInsectClingTags(isRearOrProne: boolean, genderMode: CharacterGenderMode): string {
+  if (genderMode === "femboy") {
+    return isRearOrProne
+      ? "1.45::clinging to back::, gripping hips, 1.5::anal::, 1.45::anal penetration::, 1.45::male penetrated::, 1.45::thick fleshy pink insect penis::"
+      : "1.45::clinging between thighs::, 1.5::anal::, 1.45::anal penetration::, 1.45::male penetrated::, 1.45::thick fleshy pink insect penis::";
+  }
+  return isRearOrProne
+    ? "1.45::clinging to back::, gripping hips, 1.4::vaginal::, 1.45::thick fleshy pink insect penis::"
+    : "1.45::clinging between thighs::, 1.4::vaginal::, 1.45::thick fleshy pink insect penis::";
+}
+
+function buildSoloInsectProse(
+  name: string,
+  exprProseClause: string,
+  isRearOrProne: boolean,
+  isNoFacePov: boolean,
+  isFemboy: boolean
+): string {
+  const subj = isFemboy ? "he" : "she";
+  const poss = isFemboy ? "his" : "her";
+  const clause1 = isRearOrProne
+    ? `A giant fly clings onto ${name}'s back as its chitin abdomen tapers into a pink shaft entering from behind`
+    : `A giant fly clings between ${name}'s thighs as its chitin abdomen tapers into a pink shaft entering from the front`;
+  if (isNoFacePov) {
+    return `${clause1}, while ${poss} thighs tremble subtly.`;
+  }
+  const cleanClause = (isFemboy ? femboyPronounClean(exprProseClause) : exprProseClause)
+    .replace(/,/g, "")
+    .trim();
+  if (!cleanClause) {
+    return `${clause1}.`;
+  }
+  return `${clause1}, while ${subj} stays poised ${cleanClause}.`;
+}
+
+function stripSoloInsectConflictingTags(raw: string, extraStrip?: Set<string>): string {
+  if (!raw) return "";
+  return splitTopLevelCommaSegments(raw)
+    .filter((seg) => {
+      const bare = stripWeightPrefix(seg);
+      if (!bare) return false;
+      if (SOLO_INSECT_STRIP_CONFLICTING_EXPR.has(bare)) return false;
+      if (extraStrip && extraStrip.has(bare)) return false;
+      return true;
+    })
+    .join(", ");
+}
+
+function sanitizeSoloBeckoningTags(raw: string, sceneId: string): string {
+  if (!raw) return "";
+  const rep = sceneId === "CAR21" ? "hand resting casually on thigh" : "hand resting casually";
+  return splitTopLevelCommaSegments(raw)
+    .map((seg) => (/\bbeckoning\b/i.test(seg) ? rep : seg))
+    .join(", ");
+}
+
+function stripSoloInsectSceneUc(neg: string, extraUnblock: string[] = []): string {
+  if (!neg) return "";
+  const extraSet = new Set(extraUnblock.map((s) => s.toLowerCase()));
+  return neg
+    .split(",")
+    .map((t) => t.trim())
+    .filter((t) => {
+      const low = t.toLowerCase();
+      return Boolean(low) && !SOLO_INSECT_STRIP_SCENE_UC.has(low) && !extraSet.has(low);
+    })
+    .join(", ");
+}
+
+function buildSoloInsectBaseUcForGender(genderMode: CharacterGenderMode): string {
+  if (genderMode === "femboy") {
+    const unblock = new Set([
+      "1boy",
+      "male",
+      "human male",
+      "male body",
+      "male torso",
+      "human hands",
+      "human penis",
+      "penis",
+      "phallus",
+      "testicles",
+      "balls",
+      "scrotum",
+      "thick penis",
+      "monster penis",
+      "large penis",
+      "huge penis",
+      "anal",
+      "anal penetration",
+    ]);
+    const filteredBase = SOLO_INSECT_BASE_UC.split(",")
+      .map((s) => s.trim())
+      .filter((s) => Boolean(s) && !unblock.has(s.toLowerCase()))
+      .join(", ");
+    return joinTags(
+      "2boys, multiple boys, adult man, masculine partner, insect boy, wings on boy",
+      INSECT_OVERSIZE_ANATOMY_UC.join(", "),
+      filteredBase
+    );
+  }
+  if (genderMode === "futa_no_balls" || genderMode === "futa_with_balls") {
+    const unblock = new Set([
+      "penis",
+      "phallus",
+      "human penis",
+      "thick penis",
+      "monster penis",
+      "large penis",
+      "huge penis",
+      ...(genderMode === "futa_with_balls" ? ["testicles", "balls", "scrotum"] : []),
+    ]);
+    const filteredBase = SOLO_INSECT_BASE_UC.split(",")
+      .map((s) => s.trim())
+      .filter((s) => Boolean(s) && !unblock.has(s.toLowerCase()))
+      .join(", ");
+    return joinTags(INSECT_OVERSIZE_ANATOMY_UC.join(", "), filteredBase);
+  }
+  return SOLO_INSECT_BASE_UC;
 }
 
 const ANTI_OVERSIZE_ANATOMY_UC = [
@@ -12130,7 +13316,6 @@ function applyGenderModeTransform(
   const isMa7Flat = opts.sceneId === "MA7C" || opts.sceneId === "MA7D";
   const isTentacleScene = opts.sceneId.startsWith("TN");
   const isInsectScene = opts.sceneId.startsWith("BG");
-  const isCreatureScene = isTentacleScene || isInsectScene;
   const isTentacleMilking =
     opts.sceneId === "TN05" ||
     opts.sceneId === "TN07" ||
@@ -12176,6 +13361,8 @@ function applyGenderModeTransform(
   const tagSegs = proseIdx >= 0 ? segments.slice(0, proseIdx) : segments;
   let prosePart = proseIdx >= 0 ? segments.slice(proseIdx).join(", ") : "";
   const bareTagSet = new Set(tagSegs.map((t) => stripWeightPrefix(t)));
+  const isInsectMaleMode = bareTagSet.has("giant insect") && !opts.sceneId.startsWith("BG");
+  const isCreatureScene = isTentacleScene || isInsectScene || isInsectMaleMode;
 
   const hasPartnerBoy =
     bareTagSet.has("1boy") ||
@@ -12236,6 +13423,9 @@ function applyGenderModeTransform(
       "1girl",
       "1boy",
       "hetero",
+      "futanari",
+      "futa with balls",
+      "futa without balls",
       "small breasts",
       "medium breasts",
       "large breasts",
@@ -12422,12 +13612,14 @@ function applyGenderModeTransform(
       }
 
       // Sanitize female anatomy references inside multi-word creature phrases for Femboy
-      if (isCreatureScene && /\b(pussy|nipple|nipples|womb)\b/i.test(seg)) {
+      if (isCreatureScene && /\b(pussy|nipple|nipples|womb|breasts)\b/i.test(seg)) {
         outTags.push(
           seg
             .replace(/\bgaping pussy\b/gi, "gaping ass")
             .replace(/\bout from pussy\b/gi, "out from ass")
             .replace(/\bfrom pussy\b/gi, "from ass")
+            .replace(/\bteasing pussy\b/gi, "teasing anus")
+            .replace(/\bgripping breasts\b/gi, "gripping flat chest")
             .replace(/\bsucking nipples?\b/gi, "sucking flat chest nipple")
             .replace(/\bwomb\b/gi, "intestines")
         );
@@ -12550,7 +13742,7 @@ function applyGenderModeTransform(
     }
 
     if (opts.enableProse && prosePart) {
-      if (isMa7Derivative) {
+      if (isMa7Derivative && !isInsectMaleMode) {
         const bellyDesc = isMa7Pregnant
           ? "while resting his other hand on his taut round distended belly with a protruding navel"
           : "with his other hand resting on his hip above his slender flat belly";
@@ -12574,6 +13766,21 @@ function applyGenderModeTransform(
       "1boy",
       "male",
       ...(isCreatureScene ? [] : ["2boys"]),
+      ...(isInsectMaleMode
+        ? [
+            "human male",
+            "male body",
+            "male torso",
+            "human hands",
+            "human penis",
+            "thick penis",
+            "monster penis",
+            "large penis",
+            "huge penis",
+            "anal",
+            "anal penetration",
+          ]
+        : []),
       "yaoi",
       "penis",
       "phallus",
@@ -12612,6 +13819,9 @@ function applyGenderModeTransform(
       "hermaphrodite",
       ...(isMa7Derivative || isCreatureScene ? ["uterus", "cervix"] : []),
       ...(isCreatureScene ? ["2boys"] : []),
+      ...(isInsectMaleMode
+        ? ["multiple boys", "adult man", "masculine partner", "insect boy", "wings on boy"]
+        : []),
       ...(isMa7Derivative ? ["extra hands", "extra fingers"] : []),
       ...(isPullOutScene && !isMa7Derivative ? ["anal penetration", "insertion"] : []),
       "muscular",
@@ -12625,9 +13835,11 @@ function applyGenderModeTransform(
       "stubble",
       "mature male",
       "tall male",
-      ...(hasPartnerBoy
-        ? ["hyper penis", "monster penis", "giant penis", "huge testicles"]
-        : ANTI_OVERSIZE_ANATOMY_UC),
+      ...(isInsectMaleMode
+        ? INSECT_OVERSIZE_ANATOMY_UC
+        : hasPartnerBoy
+          ? ["hyper penis", "monster penis", "giant penis", "huge testicles"]
+          : ANTI_OVERSIZE_ANATOMY_UC),
     ];
     mainNegTokens = mainNegTokens.filter((t) => !femboyUnblockNeg.has(t.toLowerCase()));
     const lowerNeg = new Set(mainNegTokens.map((t) => t.toLowerCase()));
@@ -12673,6 +13885,18 @@ function applyGenderModeTransform(
         "phallus",
         "futanari",
         "dripping",
+        ...(isInsectMaleMode
+          ? [
+              "human penis",
+              "thick penis",
+              "monster penis",
+              "large penis",
+              "huge penis",
+              "extra penis",
+              "duplicate penis",
+              "two penises",
+            ]
+          : []),
         ...(withBalls ? ["testicles", "balls", "scrotum"] : []),
       ]);
       mainNegTokens = mainNegTokens.filter((t) => !ma7eUnblock.has(t.toLowerCase()));
@@ -12688,7 +13912,10 @@ function applyGenderModeTransform(
       const rebuiltPos = prosePart ? `${outTags.join(", ")}, ${prosePart}` : outTags.join(", ");
       const outParts = [rebuiltPos];
       if (opts.enableNegatives && mainNegTokens.length > 0) {
-        outParts.push(`-2::${mainNegTokens.join(", ")}::`);
+        const ma7eNegStr = isInsectMaleMode
+          ? fitInsectNeg(mainNegTokens.join(", "), 420)
+          : mainNegTokens.join(", ");
+        outParts.push(`-2::${ma7eNegStr}::`);
       }
       outParts.push(...extraNegBlocks);
       return outParts.join(", ");
@@ -12778,7 +14005,7 @@ function applyGenderModeTransform(
           "dripping",
           "1.35::pussy::"
         );
-        if (opts.enableProse && prosePart) {
+        if (opts.enableProse && prosePart && !isInsectMaleMode) {
           const bellyClause = isMa7Pregnant
             ? "while resting her other hand on her taut round distended belly with a protruding navel"
             : "with her other hand resting on her hip above her slender flat belly";
@@ -12817,12 +14044,17 @@ function applyGenderModeTransform(
       "penis",
       "phallus",
       "futanari",
+      ...(isInsectMaleMode
+        ? ["human penis", "thick penis", "monster penis", "large penis", "huge penis"]
+        : []),
       ...(isMa7Derivative || isCreatureScene ? ["dripping"] : []),
       ...(withBalls ? ["testicles", "balls", "scrotum"] : []),
     ]);
-    const futaOversizeNeg = hasPartnerBoy
-      ? ["hyper penis", "monster penis", "giant penis", "huge testicles"]
-      : ANTI_OVERSIZE_ANATOMY_UC;
+    const futaOversizeNeg = isInsectMaleMode
+      ? INSECT_OVERSIZE_ANATOMY_UC
+      : hasPartnerBoy
+        ? ["hyper penis", "monster penis", "giant penis", "huge testicles"]
+        : ANTI_OVERSIZE_ANATOMY_UC;
     const futaAddNeg = [
       ...(hasPartnerBoy ? ["2boys"] : ["1boy", "male"]),
       "otoko no ko",
@@ -12848,7 +14080,10 @@ function applyGenderModeTransform(
   const rebuiltPos = prosePart ? `${outTags.join(", ")}, ${prosePart}` : outTags.join(", ");
   const outParts = [rebuiltPos];
   if (opts.enableNegatives && mainNegTokens.length > 0) {
-    outParts.push(`-2::${mainNegTokens.join(", ")}::`);
+    const finalNegStr = isInsectMaleMode
+      ? fitInsectNeg(mainNegTokens.join(", "), 420)
+      : mainNegTokens.join(", ");
+    outParts.push(`-2::${finalNegStr}::`);
   }
   outParts.push(...extraNegBlocks);
   return outParts.join(", ");

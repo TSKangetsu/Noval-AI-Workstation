@@ -12,6 +12,7 @@ import {
   EXPRESSION_PRESETS,
   FREE_ACTION_STARTERS,
   IPHONE_WALLPAPER_PIXEL_C5_SIZE,
+  isSoloInsectEligibleScene,
   LEGWEAR_PRESETS,
   LIGHTING_PRESETS,
   MODEL_V4_5_FULL,
@@ -3194,6 +3195,7 @@ export class WorkbenchApp {
       translucent: "👻半透",
       invisible: "🫥隐形",
       off: "🚫单人",
+      insect: "🦟虫子",
     };
     for (const [fullKey, code] of Object.entries(POS_MALE_MODE_PRESETS)) {
       const shortLbl = maleCodeLabels[code] || compactOptionText(fullKey, 8);
@@ -3248,6 +3250,8 @@ export class WorkbenchApp {
     r3.appendChild(this.el("span", "ctrl-tag-lbl", "叠加"));
     const isSoloMaleOff =
       isTentacleScene || (POS_MALE_MODE_PRESETS[this.cfg.pos_male_mode] ?? "normal") === "off";
+    const isInsectMale =
+      !isTentacleScene && (POS_MALE_MODE_PRESETS[this.cfg.pos_male_mode] ?? "normal") === "insect";
     const auxItems: Array<[string, boolean, () => void, boolean?]> = [
       [
         "🍆 显器官",
@@ -3261,13 +3265,13 @@ export class WorkbenchApp {
       ],
       [
         "🎈 戴套",
-        !isTentacleScene && this.cfg.enable_condom,
+        !isTentacleScene && !isInsectMale && this.cfg.enable_condom,
         () => {
           this.cfg.enable_condom = !this.cfg.enable_condom;
           this.onCfgChanged();
           this.renderRightModeView();
         },
-        isTentacleScene,
+        isTentacleScene || isInsectMale,
       ],
       [
         "🔬 子宫透视",
@@ -3495,36 +3499,54 @@ export class WorkbenchApp {
     const activeMaTpl = MULTI_ANGLE_TEMPLATES[this.activeSceneId];
     const isForcedMaNsfw = Boolean(activeMaTpl?.force_nsfw);
     const hasMaBuiltinXray = Boolean(activeMaTpl?.builtin_xray);
+    const soloInsectMaEligible = isSoloInsectEligibleScene(this.activeSceneId);
+    const soloInsectMaOn = soloInsectMaEligible && Boolean(this.cfg.enable_solo_insect_mode);
+    const effectiveMaNsfw = isForcedMaNsfw || this.cfg.enable_multi_angle_nsfw || soloInsectMaOn;
 
     const r1 = this.el("div", "ctrl-inline-row");
     const btnNsfw = this.el(
       "button",
-      `chip-btn${isForcedMaNsfw || this.cfg.enable_multi_angle_nsfw ? " active" : ""}`,
+      `chip-btn${effectiveMaNsfw ? " active" : ""}`,
       isForcedMaNsfw ? "🔞 派生内置 R-18" : "🔞 开启 R-18 解剖 / MA7掰穴差分"
     );
-    btnNsfw.disabled = isForcedMaNsfw;
+    btnNsfw.disabled = isForcedMaNsfw || soloInsectMaOn;
     btnNsfw.addEventListener("click", () => {
       this.cfg.enable_multi_angle_nsfw = !this.cfg.enable_multi_angle_nsfw;
       this.onCfgChanged();
       this.renderRightModeView();
     });
 
+    let btnSoloInsectMa: HTMLButtonElement | null = null;
+    if (soloInsectMaEligible) {
+      btnSoloInsectMa = this.el(
+        "button",
+        `chip-btn${soloInsectMaOn ? " active" : ""}`,
+        "🦟 虫子忍耐"
+      );
+      btnSoloInsectMa.title =
+        "开启单人虫子忍耐模式（单体BG16振翅巨蚊蝇紧抱抓附 · 表情面板自动时默认应用「C·强装镇定」，亦可在左侧表情面板自由切换 A~E 轻微高潮表情）";
+      btnSoloInsectMa.addEventListener("click", () => {
+        this.cfg.enable_solo_insect_mode = !this.cfg.enable_solo_insect_mode;
+        this.onCfgChanged();
+        this.renderRightModeView();
+      });
+    }
+
     const btnXray = this.el(
       "button",
-      `chip-btn${hasMaBuiltinXray || ((isForcedMaNsfw || this.cfg.enable_multi_angle_nsfw) && this.cfg.enable_uterus_xray) ? " active" : ""}`,
+      `chip-btn${hasMaBuiltinXray || (effectiveMaNsfw && this.cfg.enable_uterus_xray) ? " active" : ""}`,
       "🔬 子宫透视"
     );
-    btnXray.disabled = hasMaBuiltinXray || (!isForcedMaNsfw && !this.cfg.enable_multi_angle_nsfw);
+    btnXray.disabled = hasMaBuiltinXray || !effectiveMaNsfw;
     btnXray.addEventListener("click", () => {
       this.cfg.enable_uterus_xray = !this.cfg.enable_uterus_xray;
       this.onCfgChanged();
       this.renderRightModeView();
     });
-    r1.append(
-      btnNsfw,
-      btnXray,
-      this.buildPixivBarCensorChip(!isForcedMaNsfw && !this.cfg.enable_multi_angle_nsfw)
-    );
+    const maR1Controls: HTMLElement[] = [btnNsfw];
+    if (btnSoloInsectMa) maR1Controls.push(btnSoloInsectMa);
+    maR1Controls.push(btnXray, this.buildPixivBarCensorChip(!effectiveMaNsfw));
+    r1.append(...maR1Controls);
 
     // Row 1.5: MA7 2×2 Orthogonal Controls (腹型: 圆腹 / 平腹  ×  透视: 无透视 / 透视)
     const rMa7 = this.el("div", "ctrl-inline-row");
@@ -3871,15 +3893,36 @@ export class WorkbenchApp {
       this.renderRightModeView();
     });
 
+    const soloInsectOtherEligible = isSoloInsectEligibleScene(this.activeSceneId);
+    const soloInsectOtherOn = soloInsectOtherEligible && Boolean(this.cfg.enable_solo_insect_mode);
+
+    let btnSoloInsectOther: HTMLButtonElement | null = null;
+    if (soloInsectOtherEligible) {
+      btnSoloInsectOther = this.el(
+        "button",
+        `chip-btn${soloInsectOtherOn ? " active" : ""}`,
+        "🦟 虫子忍耐"
+      );
+      btnSoloInsectOther.title =
+        "开启单人虫子忍耐模式（单体BG16振翅巨蚊蝇紧抱抓附 · 保留日常动作与双手道具 · 表情面板自动时默认应用「C·强装镇定」，亦可在左侧表情面板切换 A~E 轻微高潮表情）";
+      btnSoloInsectOther.addEventListener("click", () => {
+        this.cfg.enable_solo_insect_mode = !this.cfg.enable_solo_insect_mode;
+        this.onCfgChanged();
+        this.renderRightModeView();
+      });
+    }
+
     let btnCondom: HTMLButtonElement | null = null;
     if (hasCondomChip) {
       btnCondom = this.el(
         "button",
-        `chip-btn${this.cfg.enable_condom ? " active" : ""}`,
+        `chip-btn${!soloInsectOtherOn && this.cfg.enable_condom ? " active" : ""}`,
         "🛡️ 安全套"
       );
-      btnCondom.title =
-        "开关双人厨房 (KTD01~KTD60) / 公共泳池 (PLD01~PLD22) / 双人采精 (CV04) / 家务干扰 (HWD01~HWD15) / 替身盖照 (PS01~PS04) / 露营野餐 (CP01~CP12) / 事后滑落 (AFD01~AFD15) / 温泉浴衣 (ONS01~ONS55) / 车内玩法 (CAR01~CAR25) / 夏日祭典 (MTS01~MTS15) / 海滩野餐 (BCH01~BCH23) 动作的安全套表现词条";
+      btnCondom.disabled = soloInsectOtherOn;
+      btnCondom.title = soloInsectOtherOn
+        ? "虫子忍耐模式开启时自动跳过安全套"
+        : "开关双人厨房 (KTD01~KTD60) / 公共泳池 (PLD01~PLD22) / 双人采精 (CV04) / 家务干扰 (HWD01~HWD15) / 替身盖照 (PS01~PS04) / 露营野餐 (CP01~CP12) / 事后滑落 (AFD01~AFD15) / 温泉浴衣 (ONS01~ONS55) / 车内玩法 (CAR01~CAR25) / 夏日祭典 (MTS01~MTS15) / 海滩野餐 (BCH01~BCH23) 动作的安全套表现词条";
       btnCondom.addEventListener("click", () => {
         this.cfg.enable_condom = !this.cfg.enable_condom;
         this.onCfgChanged();
@@ -3921,7 +3964,7 @@ export class WorkbenchApp {
       Boolean(otherTpl?.solo_spread_spec) ||
       Boolean(otherTpl?.solo_spread_disabled_reason)
     ) {
-      const spreadEligible = Boolean(otherTpl?.solo_spread_spec);
+      const spreadEligible = Boolean(otherTpl?.solo_spread_spec) && !soloInsectOtherOn;
       const curSpreadMode = spreadEligible ? resolveSoloSpreadMode(this.cfg) : "off";
       const spreadLabel =
         curSpreadMode === "cum"
@@ -3935,10 +3978,12 @@ export class WorkbenchApp {
         spreadLabel
       );
       btnSoloSpread.disabled = !spreadEligible;
-      btnSoloSpread.title = spreadEligible
-        ? "三态循环切换单人 CG 差分：默认态 → 🫶纯净掰开差分（0白浊）→ 💧掰开+白流出差分（同 Seed 连续，保持双手守恒与 4 性别路由）"
-        : otherTpl?.solo_spread_disabled_reason ||
-          "当前单人动作构图（ONS11 站立背影系带遮挡 / ONS14 石阶迈步行走中 / ONS15 已内置单手擦拭动作）不适用掰开差分";
+      btnSoloSpread.title = soloInsectOtherOn
+        ? "虫子忍耐模式开启时自动关闭掰开差分以保持日常双手与道具"
+        : spreadEligible
+          ? "三态循环切换单人 CG 差分：默认态 → 🫶纯净掰开差分（0白浊）→ 💧掰开+白流出差分（同 Seed 连续，保持双手守恒与 4 性别路由）"
+          : otherTpl?.solo_spread_disabled_reason ||
+            "当前单人动作构图（ONS11 站立背影系带遮挡 / ONS14 石阶迈步行走中 / ONS15 已内置单手擦拭动作）不适用掰开差分";
       btnSoloSpread.addEventListener("click", () => {
         if (!spreadEligible) return;
         const cur = resolveSoloSpreadMode(this.cfg);
@@ -3951,6 +3996,7 @@ export class WorkbenchApp {
     }
 
     const r1Controls: HTMLElement[] = [btnSceneOutfit];
+    if (btnSoloInsectOther) r1Controls.push(btnSoloInsectOther);
     if (btnSoloSpread) r1Controls.push(btnSoloSpread);
     if (btnCondom) r1Controls.push(btnCondom);
     r1Controls.push(btnXray, btnTrans, this.buildPixivBarCensorChip(false));
@@ -8485,10 +8531,15 @@ export class WorkbenchApp {
         ...this.cfg,
         solo_spread_mode: resolveSoloSpreadMode(this.cfg),
         enable_solo_spread: resolveSoloSpreadMode(this.cfg) !== "off",
+        enable_solo_insect_mode: Boolean(this.cfg.enable_solo_insect_mode),
       },
       solo_spread_eligible:
         this.actionMode === "other"
           ? Boolean(OTHER_ACTION_TEMPLATES[this.activeSceneId]?.solo_spread_spec)
+          : false,
+      solo_insect_eligible:
+        this.actionMode === "other" || this.actionMode === "multi_angle"
+          ? isSoloInsectEligibleScene(this.activeSceneId)
           : false,
       api_settings: {
         ...safeApiSettings,
@@ -8601,6 +8652,13 @@ export class WorkbenchApp {
         const legacyOn = Boolean(cfgPatch.enable_solo_spread);
         this.cfg.solo_spread_mode = legacyOn ? "pure" : "off";
         this.cfg.enable_solo_spread = legacyOn;
+      }
+
+      if (cfgPatch.enable_solo_insect_mode !== undefined) {
+        this.cfg.enable_solo_insect_mode = Boolean(cfgPatch.enable_solo_insect_mode);
+        if (!changedNotes.includes("enable_solo_insect_mode")) {
+          changedNotes.push("enable_solo_insect_mode");
+        }
       }
 
       // Auto-sync lighting & bundled Vibe if style_preset changed and lighting_preset wasn't explicitly overridden

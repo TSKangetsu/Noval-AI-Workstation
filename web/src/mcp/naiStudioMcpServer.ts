@@ -20,7 +20,7 @@ import {
   LEGWEAR_PRESETS,
   LIGHTING_PRESETS,
   MORPH_PRESETS,
-  MULTI_ANGLE_CHAPTERS,
+  MULTI_ANGLE_TEMPLATES,
   NAI_MODEL_OPTIONS,
   OTHER_ACTION_CHAPTERS,
   OUTFIT_PRESETS,
@@ -33,7 +33,7 @@ import {
   SKIN_PRESETS,
   STYLE_PRESETS,
 } from "../data/engineConstants";
-import { OTHER_ACTION_TEMPLATES } from "../data/otherActionsData";
+import { isSoloInsectEligibleScene, OTHER_ACTION_TEMPLATES } from "../data/otherActionsData";
 
 const BRIDGE_BIND_HOST = process.env.NAI_STUDIO_BRIDGE_HOST || "0.0.0.0";
 const LOCAL_RELAY_HOST = "127.0.0.1";
@@ -1274,9 +1274,15 @@ function lookupPresetCatalog(category: string, query = ""): Record<string, unkno
     poses: ALL_POSITIONS_CHAPTERS.filter(
       (c) => !q || c.id.toLowerCase().includes(q) || c.title.toLowerCase().includes(q)
     ).map((c) => ({ id: c.id, title: c.title, category: c.category })),
-    multi_angle: MULTI_ANGLE_CHAPTERS.filter(
-      (c) => !q || c.id.toLowerCase().includes(q) || c.title.toLowerCase().includes(q)
-    ).map((c) => ({ id: c.id, title: c.title })),
+    multi_angle: Object.entries(MULTI_ANGLE_TEMPLATES)
+      .filter(
+        ([id, tpl]) => !q || id.toLowerCase().includes(q) || tpl.title.toLowerCase().includes(q)
+      )
+      .map(([id, tpl]) => ({
+        id,
+        title: tpl.title,
+        solo_insect_eligible: isSoloInsectEligibleScene(id),
+      })),
     other_actions: [
       ...ALL_POSITIONS_CHAPTERS.filter(
         (c) =>
@@ -1314,6 +1320,7 @@ function lookupPresetCatalog(category: string, query = ""): Record<string, unkno
                 solo_spread_modes: ["off", "pure", "cum"],
               }
             : {}),
+          ...(isSoloInsectEligibleScene(c.id) ? { solo_insect_eligible: true } : {}),
         };
       }),
     ],
@@ -1337,7 +1344,7 @@ const MCP_TOOLS = [
   {
     name: "nai_get_state",
     description:
-      "Read the live state of the open NovelAI_Workbench.html webpage, including active CharacterConfig, model/sampling settings (with API token redacted), active pose/mode, compiled Positive & Negative prompts, exact T5 token counts, Vibe Transfer slots, saved presets, and gallery status.",
+      "Read the live state of the open NovelAI_Workbench.html webpage, including active CharacterConfig (with enable_solo_insect_mode, solo_spread_mode, expr_preset, pos_male_mode), solo_spread_eligible & solo_insect_eligible flags, model/sampling settings (with API token redacted), active pose/mode, compiled Positive & Negative prompts, exact T5 token counts, Vibe Transfer slots, saved presets, and gallery status.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -1346,7 +1353,7 @@ const MCP_TOOLS = [
   {
     name: "nai_list_options",
     description:
-      "List exact built-in preset keys and pose IDs supported by NovelAI Studio 2.0 (styles, lighting, outfits including 6 Pool swimwear presets, body, bust, anatomy, 51 poses P01~P51, MA0~MA11, SF01~SF30, KTD01~KTD60, KT01~KT46, PLD01~PLD22, PL01~PL11, CV01~CV07, BT01~BT08, HWD01~HWD15, PS01~PS04, CP01~CP12, AFD01~AFD15, ONS01~ONS55, CAR01~CAR25, MTS01~MTS15, etc.) before calling nai_update_config.",
+      "List exact built-in preset keys and pose IDs supported by NovelAI Studio 2.0 (styles, lighting, outfits including 6 Pool swimwear presets, body, bust, anatomy, expressions including 5 habituated mild-climax presets, pos_male_modes including insect, 77 poses P01~P77, MA0~MA11 & MA7A~MA7E, SF01~SF30, KTD01~KTD60, KT01~KT46, PLD01~PLD22, PL01~PL11, CV01~CV07, BT01~BT08, HWD01~HWD15, PS01~PS04, CP01~CP12, AFD01~AFD15, ONS01~ONS55, CAR01~CAR25, MTS01~MTS15, BCH01~BCH22, etc., plus solo_spread_eligible & solo_insect_eligible flags) before calling nai_update_config.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1365,13 +1372,14 @@ const MCP_TOOLS = [
   {
     name: "nai_update_config",
     description:
-      "Directly push configuration changes to the open NovelAI_Workbench.html webpage in real time. Supports updating any CharacterConfig field (char_tag, extra_char_tags, gender_mode: 'normal'|'femboy'|'futa_no_balls'|'futa_with_balls', body_preset, bust_preset, outfit_preset, custom_outfit_tags, outfit_state_mode, style_preset, lighting_preset, pos_stage, pos_male_mode, pos_scene, enable_condom, enable_uterus_xray, solo_spread_mode: 'off'|'pure'|'cum', enable_solo_spread, pixiv_bar_censor: 'off'|'white'|'black'|'mosaic', other_use_scene_outfit, free_action_tags, free_action_prose, free_action_nsfw, etc.), NaiApiSettings (model, steps, scale, cfg_rescale, canvas_preset, iphone_wallpaper_mode: 'off'|'canvas_only'|'lockscreen', seed, batch_count, auto_upscale_replace), action_mode ('positions' | 'multi_angle' | 'other' | 'free'), and active_scene_id ('P01'..'P51' | 'MP01'..'MP15' | 'TN01'..'TN12' | 'BG01'..'BG20' | 'MA0'..'MA11' | 'MA7A'..'MA7E' | 'SF01'..'SF30' | 'KTD01'..'KTD60' | 'KT01'..'KT46' | 'PLD01'..'PLD22' | 'PL01'..'PL11' | 'CV01'..'CV07' | 'BT01'..'BT08' | 'HWD01'..'HWD15' | 'PS01'..'PS04' | 'CP01'..'CP12' | 'AFD01'..'AFD15' | 'ONS01'..'ONS55' | 'CAR01'..'CAR25' | 'MTS01'..'MTS15' | 'FREE').",
+      "Directly push configuration changes to the open NovelAI_Workbench.html webpage in real time. Supports updating any CharacterConfig field (char_tag, extra_char_tags, gender_mode: 'normal'|'femboy'|'futa_no_balls'|'futa_with_balls', body_preset, bust_preset, outfit_preset, custom_outfit_tags, outfit_state_mode, style_preset, lighting_preset, expr_preset [incl. 5 habituated mild-climax presets], pos_stage, pos_male_mode [incl. insect], pos_scene, enable_condom, enable_uterus_xray, enable_solo_insect_mode [boolean for 169 eligible solo scenes: 153 other solo + MA1..MA11 & MA7A..MA7E, excl. BT01..BT08 & MA0; auto-applies composed expression when expr_preset is Auto], solo_spread_mode: 'off'|'pure'|'cum', enable_solo_spread, pixiv_bar_censor: 'off'|'white'|'black'|'mosaic', other_use_scene_outfit, free_action_tags, free_action_prose, free_action_nsfw, etc.), NaiApiSettings (model, steps, scale, cfg_rescale, canvas_preset, iphone_wallpaper_mode: 'off'|'canvas_only'|'lockscreen', seed, batch_count, auto_upscale_replace), action_mode ('positions' | 'multi_angle' | 'other' | 'free'), and active_scene_id ('P01'..'P77' | 'MP01'..'MP15' | 'TN01'..'TN12' | 'BG01'..'BG20' | 'MA0'..'MA11' | 'MA7A'..'MA7E' | 'SF01'..'SF30' | 'KTD01'..'KTD60' | 'KT01'..'KT46' | 'PLD01'..'PLD22' | 'PL01'..'PL11' | 'CV01'..'CV07' | 'BT01'..'BT08' | 'HWD01'..'HWD15' | 'PS01'..'PS04' | 'CP01'..'CP12' | 'AFD01'..'AFD15' | 'ONS01'..'ONS55' | 'CAR01'..'CAR25' | 'MTS01'..'MTS15' | 'BCH01'..'BCH22' | 'FREE').",
     inputSchema: {
       type: "object",
       properties: {
         character_config: {
           type: "object",
-          description: "Partial CharacterConfig fields to update on the webpage.",
+          description:
+            "Partial CharacterConfig fields to update on the webpage (e.g. char_tag, gender_mode, style_preset, expr_preset, pos_male_mode, enable_solo_insect_mode, solo_spread_mode, enable_condom, enable_uterus_xray).",
         },
         api_settings: {
           type: "object",
@@ -1385,7 +1393,7 @@ const MCP_TOOLS = [
         },
         active_scene_id: {
           type: "string",
-          description: "Scene ID to activate, e.g. 'P22', 'MA10', 'SF01', 'KTD01', 'KT01', 'PLD01', 'PL01', 'CV01', 'BT01', 'HWD01', 'PS01', 'CP01', 'AFD01', 'ONS01', 'CAR01', 'MTS01', or 'FREE'.",
+          description: "Scene ID to activate, e.g. 'P22', 'MA10', 'MA7A', 'SF01', 'KTD01', 'KT01', 'PLD01', 'PL01', 'CV01', 'BT01', 'HWD01', 'PS01', 'CP01', 'AFD01', 'ONS01', 'CAR01', 'MTS01', 'BCH01', or 'FREE'.",
         },
         checked_position_ids: {
           type: "array",
@@ -1395,7 +1403,7 @@ const MCP_TOOLS = [
         checked_other_action_ids: {
           type: "array",
           items: { type: "string" },
-          description: "Optional batch-checked TN01..TN12 / BG01..BG20 / SF01..SF30 / KTD01..KTD60 / KT01..KT46 / PLD01..PLD22 / PL01..PL11 / CV01..CV07 / BT01..BT08 / HWD01..HWD15 / PS01..PS04 / CP01..CP12 / AFD01..AFD15 / ONS01..ONS55 / CAR01..CAR25 / MTS01..MTS15 other-action IDs.",
+          description: "Optional batch-checked TN01..TN12 / BG01..BG20 / SF01..SF30 / KTD01..KTD60 / KT01..KT46 / PLD01..PLD22 / PL01..PL11 / CV01..CV07 / BT01..BT08 / HWD01..HWD15 / PS01..PS04 / CP01..CP12 / AFD01..AFD15 / ONS01..ONS55 / CAR01..CAR25 / MTS01..MTS15 / BCH01..BCH22 other-action IDs.",
         },
       },
     },

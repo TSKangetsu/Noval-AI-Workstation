@@ -1355,7 +1355,7 @@ export const PIGMENT_PRESETS: Record<string, string> = {
   "3D 兴奋充血潮红发亮（flushed & glistening）": "glistening, flushed groin"
 };
 
-export const EXPRESSION_PRESETS: Record<string, { code: string; tags: string; prose: string; short: string }> = {
+export const EXPRESSION_PRESETS: Record<string, { code: string; tags: string; prose: string; short: string; extra_neg?: string }> = {
   "🔄 随本幕剧情默认（保留原幕微表情与熟睡/半醒节奏）": {
     "code": "auto",
     "tags": "",
@@ -1481,6 +1481,41 @@ export const EXPRESSION_PRESETS: Record<string, { code: string; tags: string; pr
     "tags": "1.3::surprised::, 1.3::wide-eyed::, constricted pupils, open mouth, furrowed brow, sweatdrop, blush",
     "prose": "with a startled, wide-eyed expression and parted mouth",
     "short": "😱 惊慌睁眼"
+  },
+  "🦟 C · 强装镇定·微抿唇眼角泛潮（虫子忍耐默认 · 微颤）": {
+    "code": "composed",
+    "tags": "1.4::composed::, 1.35::trying to stay calm::, 1.4::slight blush::, 1.35::wet eyes::, glistening lower eyelids, 1.35::clenched lips::, 1.3::slight frown::, sweatdrop on cheek, subtle tremor lines",
+    "extra_neg": "open mouth, tongue out, ahegao, smile, grin, crying, sobbing, screaming",
+    "prose": "with lightly pressed lips and glistening wet lower eyelids",
+    "short": "🦟 C·强装镇定"
+  },
+  "🦟 A · 慵懒迷离·微张喘息吐舌尖（Torogao-Lite 轻微高潮）": {
+    "code": "torogao",
+    "tags": "1.45::torogao::, 1.4::half-closed eyes::, 1.3::watery eyes::, warm blush, 1.35::parted lips::, 1.3::small tongue tip peeking::, faint saliva gleam, relaxed shoulders, subtle shudder, sweatdrop",
+    "extra_neg": "ahegao, rolling eyes, exaggerated tongue out, crossed eyes, crying, sobbing, screaming",
+    "prose": "with watery half-closed eyes and a tiny tongue tip peeking",
+    "short": "🦟 A·慵懒微颤"
+  },
+  "🦟 B · 从容坏笑·戏谑享受微颤（游刃有余微高潮）": {
+    "code": "smug",
+    "tags": "1.45::smug::, 1.35::seductive smile::, 1.4::half-closed eyes::, 1.3::bedroom eyes::, rosy blush, flushed cheeks, subtle sweat, slight shudder, relaxed posture",
+    "extra_neg": "frown, sad, crying, tears, ahegao, sobbing, screaming",
+    "prose": "with a lazy smug little smile and bedroom half-closed eyes",
+    "short": "🦟 B·从容坏笑"
+  },
+  "🦟 D · 失神微仰·眼神飘忽轻叹（余韵恍惚）": {
+    "code": "dazed",
+    "tags": "1.4::head tilt::, 1.4::upward gaze::, 1.4::dazed::, 1.35::blank stare::, 1.4::half-closed eyes::, 1.35::empty eyes::, heavy blush, 1.35::open mouth::, soft sigh, steam from mouth, subtle sweat",
+    "extra_neg": "rolling eyes, tongue out, big grin, crying, sobbing, screaming",
+    "prose": "with unfocused dazed eyes and a soft parted sigh",
+    "short": "🦟 D·失神微仰"
+  },
+  "🦟 E · 恍惚微醺·暗心形瞳淡笑（驯熟心形瞳）": {
+    "code": "trance_hearts",
+    "tags": "1.45::half-closed eyes::, 1.4::subtle heart-shaped pupils::, 1.35::glazed eyes::, 1.35::flushed face::, 1.3::faint dreamy smile::, parted lips, warm breath, sweatdrop, relaxed posture",
+    "extra_neg": "exaggerated ahegao, tongue out, rolling eyes, crying, tears, sobbing, screaming",
+    "prose": "with a dreamy half-smile and faint heart-shaped pupils",
+    "short": "🦟 E·心形瞳微醺"
   },
   "✏️ 纯自定义组合（仅使用下方眼/嘴/眉红细分项与自定义框）": {
     "code": "custom_only",
@@ -1831,7 +1866,8 @@ export const POS_MALE_MODE_PRESETS: Record<string, string> = {
   "👤 正常显示男方（默认无脸男 faceless male）": "normal",
   "👻 半透明虚影男方（不遮挡女方身体 silhouette）": "translucent",
   "🫥 完全隐形男方（空气互动感 invisible partner）": "invisible",
-  "🚫 关闭男方（纯单人 1girl, solo · 保留姿势）": "off"
+  "🚫 关闭男方（纯单人 1girl, solo · 保留姿势）": "off",
+  "🦟 异虫替换男方（BG16单体振翅巨蚊蝇 · 紧抱抓附）": "insect"
 };
 
 export const POS_STAGE_PRESETS: Record<string, string> = {
@@ -4376,6 +4412,7 @@ export {
   type BeachPicnicActionCategory,
   type CampingActionCategory,
   type CampingDuoMeta,
+  isSoloInsectEligibleScene,
   type CampingLightMode,
   type CarCameraMode,
   type CarInteriorActionCategory,

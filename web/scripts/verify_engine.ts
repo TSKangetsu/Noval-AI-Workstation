@@ -27,6 +27,7 @@ import {
   FOOT_ANAT_UC,
   FREE_ACTION_STARTERS,
   HOUSEWORK_LIGHT_DEFAULTS,
+  isSoloInsectEligibleScene,
   LIGHTING_PRESETS,
   MATSURI_LIGHT_DEFAULTS,
   MATSURI_PURE_SPREAD_ANTI_CUM_UC,
@@ -35,6 +36,7 @@ import {
   MODEL_V5_FULL,
   MODEL_V5_FULL_MEDIUM,
   MULTI_ANGLE_CHAPTERS,
+  MULTI_ANGLE_TEMPLATES,
   normalizeLightingPresetName,
   ONSEN_BAREFOOT_BAN_UC,
   ONSEN_LIGHT_DEFAULTS,
@@ -47,6 +49,7 @@ import {
   POOL_SWIM_UC,
   POOL_SWIMWEAR_SPECS,
   POS_CATEGORIES,
+  POS_MALE_MODE_PRESETS,
   POS_STAGE_PRESETS,
   resolveContrastingPhotoPortrait,
   resolveLightingForStyle,
@@ -7226,8 +7229,872 @@ async function main(): Promise<void> {
     );
   }
 
+  // Verify Global Insect Partner Mode (POS_MALE_MODE_PRESETS code 'insect', BG16 winged giant mosquito/fly, AllPos P01~P77)
+  const insectModeKey = "🦟 异虫替换男方（BG16单体振翅巨蚊蝇 · 紧抱抓附）";
+  assert.equal(
+    POS_MALE_MODE_PRESETS[insectModeKey],
+    "insect",
+    "POS_MALE_MODE_PRESETS must expose 'insect' mode"
+  );
+  const allPosPIds = Object.keys(ALL_POSITIONS_TEMPLATES).filter((id) => /^P\d+$/.test(id));
+  assert.equal(allPosPIds.length, 77, `Expected 77 AllPos P01~P77 templates, got ${allPosPIds.length}`);
+
+  const m6Tune2StyleKey =
+    Object.keys(STYLE_PRESETS).find((k) => k.includes("M6-Tune2")) ||
+    "🌤️✨ 柔肤清透·微光晨彩厚涂（M6-Tune2 微调高饱和柔肤 · 无油面反光）";
+  const m2VibeStyleKey =
+    Object.keys(STYLE_PRESETS).find((k) => k.includes("M2") && k.includes("Vibe")) ||
+    Object.keys(STYLE_PRESETS).find((k) => k.includes("ciloranko") && k.includes("ask")) ||
+    createDefaultCharacterConfig().style_preset;
+  const slimTenderBodyKey = "纤柔嫩骨·精致锁骨双向防折痕少女（Slim-Tender · 无腹褶无肋骨）";
+  const smallBustKey = "小巧适中（small breasts）";
+  const stageBeforeKey = "🔥 1. 射精前 · 进行中（默认专注体位连接 · 无白浊）";
+  const stageDuringKey = "💦 2. 射精中 · 内射/迸发瞬间（climax / internal cumshot · 白浊喷涌）";
+  const stagePullOutKey = "🔗 4. 事后拔出 · 脱出拉丝/外射（pull out · 刚拔出拉丝与穴口白浊流淌）";
+
+  const splitTopComma = (s: string): string[] => {
+    const out: string[] = [];
+    let cur = "";
+    let inWeight = false;
+    for (let i = 0; i < s.length; i++) {
+      if (s[i] === ":" && s[i + 1] === ":") {
+        inWeight = !inWeight;
+        cur += "::";
+        i++;
+        continue;
+      }
+      if (s[i] === "," && !inWeight) {
+        const t = cur.trim();
+        if (t) out.push(t);
+        cur = "";
+      } else {
+        cur += s[i];
+      }
+    }
+    const tail = cur.trim();
+    if (tail) out.push(tail);
+    return out;
+  };
+  const bareTok = (s: string): string =>
+    s.trim().replace(/^-?\d+(?:\.\d+)?::([\s\S]+?)::$/, "$1").trim().toLowerCase();
+  const hasNestedWeightColon = (prompt: string): boolean => {
+    // Check for inner weight syntax inside -2::...:: blocks or unbalanced ::
+    const negRe = /-2::([\s\S]*?)::/g;
+    let m: RegExpExecArray | null;
+    while ((m = negRe.exec(prompt)) !== null) {
+      if (/::/.test(m[1])) return true;
+    }
+    const matches = prompt.match(/::/g) || [];
+    return matches.length % 2 !== 0;
+  };
+  const checkPosNegExactCollision = (posPrompt: string, negPrompt: string): string[] => {
+    const posSegs = splitTopComma(posPrompt);
+    // Drop trailing T5 prose sentence from tag collision check
+    const posTags = posSegs.filter((seg) => !/[.!?]$/.test(seg.trim()) && seg.trim().split(/\s+/).length <= 12);
+    const negSet = new Set(
+      negPrompt
+        .split(",")
+        .map((t) => t.trim().toLowerCase())
+        .filter(Boolean)
+    );
+    const hits: string[] = [];
+    for (const seg of posTags) {
+      const b = bareTok(seg);
+      if (b && negSet.has(b)) hits.push(b);
+    }
+    return hits;
+  };
+
+  let insectVerifiedCount = 0;
+  let insectDefaultMaxPos = 0;
+  let insectDefaultMaxNeg = 0;
+  let insectM6MaxNeg = 0;
+  let insectM2MaxNeg = 0;
+  let insectDefaultTrimmedCount = 0;
+
+  for (const pid of allPosPIds) {
+    for (const povMode of ["3rd", "pov"] as const) {
+      // (1) Default Laffey baseline across before + during + pull_out
+      for (const stKey of [stageBeforeKey, stageDuringKey, stagePullOutKey]) {
+        const [item] = generateScenePrompts(
+          pid,
+          {
+            ...createDefaultCharacterConfig(),
+            pos_male_mode: insectModeKey,
+            pos_stage: stKey,
+            pos_show_penis: true,
+          },
+          povMode
+        );
+        insectVerifiedCount++;
+        assert(!item.prompt.startsWith("[Base Prompt]"), `Insect ${pid} ${povMode} must remain Single-Box`);
+        assert(!hasNestedWeightColon(item.prompt), `Insect ${pid} ${povMode} has nested/unbalanced ::`);
+        const sp = splitPromptPosAndNeg(item.prompt);
+        const cols = checkPosNegExactCollision(sp.posPrompt, sp.negPrompt);
+        assert.equal(cols.length, 0, `Insect ${pid} ${povMode} pos/neg collision: ${cols.join(", ")}`);
+        assert(
+          sp.posPrompt.includes("1.6::giant insect::") &&
+            sp.posPrompt.includes("single giant insect") &&
+            sp.posPrompt.includes("six jointed insect legs") &&
+            sp.negPrompt.includes("small bugs, small insects, insect swarm") &&
+            sp.negPrompt.includes("insect girl, monster girl, wings on girl"),
+          `Insect ${pid} ${povMode} missing core single-giant-fly anchors or zero-swarm/anti-insect-girl UC`
+        );
+        assert(
+          !/\b(POV from his groin|man's lower torso|around his waist|around his shaft|his erect penis|faceless male lies flat)\b/i.test(
+            sp.posPrompt
+          ),
+          `Insect ${pid} ${povMode} leaked human-male prose`
+        );
+        // Check 0 unweighted >=8-word tags in the tag prefix (before trailing T5 prose sentence)
+        const allSegs = splitTopComma(sp.posPrompt);
+        const proseStartIdx = allSegs.findIndex(
+          (s) =>
+            /^(?:Laffey|Javelin|Low-angle POV|First-person|Full-body)\b/.test(s.trim()) &&
+            !s.includes("::")
+        );
+        const tagPrefixSegs = proseStartIdx >= 0 ? allSegs.slice(0, proseStartIdx) : allSegs;
+        for (const seg of tagPrefixSegs) {
+          const trimmed = seg.trim();
+          if (/[.!?]$/.test(trimmed)) continue;
+          if (/^-?\d+(?:\.\d+)?::/.test(trimmed)) continue; // weighted block
+          const wordCount = trimmed.split(/\s+/).filter(Boolean).length;
+          assert(
+            wordCount <= 7,
+            `Insect ${pid} ${povMode} emitted unweighted >=8-word tag (${wordCount}w): "${trimmed}"`
+          );
+        }
+        const tok = countSeparatedT5Tokens({
+          posPrompt: sp.posPrompt,
+          sceneNegPrompt: sp.negPrompt,
+          ucPresetMode: "heavy",
+          appendQuality: true,
+        });
+        if (stKey === stageBeforeKey) {
+          insectDefaultMaxPos = Math.max(insectDefaultMaxPos, tok.posTokens);
+          if (tok.posTokens > 500) insectDefaultTrimmedCount++;
+        }
+        insectDefaultMaxNeg = Math.max(insectDefaultMaxNeg, tok.negTokens);
+        assert(
+          tok.posTokens <= 512 && tok.negTokens <= 512,
+          `Insect ${pid} ${povMode} default exceeded T5 ceiling: pos=${tok.posTokens}, neg=${tok.negTokens}`
+        );
+      }
+
+      // (2) M6-Tune2 + Slim-Tender + small breasts + heavy UC
+      const [m6Item] = generateScenePrompts(
+        pid,
+        {
+          ...createDefaultCharacterConfig(),
+          char_tag: javelinBuiltinSpec.char_tag,
+          eng_name: javelinBuiltinSpec.eng_name,
+          canon_neg_tags: m2RawPreset.canon_neg_tags as string,
+          style_preset: m6Tune2StyleKey,
+          lighting_preset: resolveLightingForStyle(m6Tune2StyleKey),
+          body_preset: slimTenderBodyKey,
+          bust_preset: smallBustKey,
+          pos_male_mode: insectModeKey,
+          pos_stage: stageDuringKey,
+          pos_show_penis: true,
+        },
+        povMode
+      );
+      insectVerifiedCount++;
+      const spM6 = splitPromptPosAndNeg(m6Item.prompt);
+      const colsM6 = checkPosNegExactCollision(spM6.posPrompt, spM6.negPrompt);
+      assert.equal(colsM6.length, 0, `Insect M6-Tune2 ${pid} ${povMode} collision: ${colsM6.join(", ")}`);
+      const tokM6 = countSeparatedT5Tokens({
+        posPrompt: spM6.posPrompt,
+        sceneNegPrompt: spM6.negPrompt,
+        ucPresetMode: "heavy",
+        appendQuality: true,
+      });
+      insectM6MaxNeg = Math.max(insectM6MaxNeg, tokM6.negTokens);
+      assert(
+        tokM6.posTokens <= 512 && tokM6.negTokens <= 512,
+        `Insect M6-Tune2 ${pid} ${povMode} exceeded ceiling: pos=${tokM6.posTokens}, neg=${tokM6.negTokens}`
+      );
+
+      // (3) M2 3-Vibe (pos_token_limit=400) + Slim-Tender + small breasts + heavy UC
+      const [m2Item] = generateScenePrompts(
+        pid,
+        {
+          ...createDefaultCharacterConfig(),
+          char_tag: javelinBuiltinSpec.char_tag,
+          eng_name: javelinBuiltinSpec.eng_name,
+          canon_neg_tags: m2RawPreset.canon_neg_tags as string,
+          style_preset: m2VibeStyleKey,
+          lighting_preset: resolveLightingForStyle(m2VibeStyleKey),
+          body_preset: slimTenderBodyKey,
+          bust_preset: smallBustKey,
+          pos_male_mode: insectModeKey,
+          pos_stage: stageBeforeKey,
+          pos_show_penis: true,
+          pos_token_limit: 400,
+        },
+        povMode
+      );
+      insectVerifiedCount++;
+      const spM2 = splitPromptPosAndNeg(m2Item.prompt);
+      const colsM2 = checkPosNegExactCollision(spM2.posPrompt, spM2.negPrompt);
+      assert.equal(colsM2.length, 0, `Insect M2 3-Vibe ${pid} ${povMode} collision: ${colsM2.join(", ")}`);
+      assert(
+        spM2.posPrompt.includes("1.6::giant insect::") && spM2.posPrompt.includes("six jointed insect legs"),
+        `Insect M2 3-Vibe ${pid} ${povMode} dropped core insect tags under 400-cap`
+      );
+      const tokM2 = countSeparatedT5Tokens({
+        posPrompt: spM2.posPrompt,
+        sceneNegPrompt: spM2.negPrompt,
+        ucPresetMode: "heavy",
+        appendQuality: true,
+      });
+      insectM2MaxNeg = Math.max(insectM2MaxNeg, tokM2.negTokens);
+      assert(
+        tokM2.negTokens <= 512,
+        `Insect M2 3-Vibe ${pid} ${povMode} neg exceeded 512: neg=${tokM2.negTokens}`
+      );
+    }
+  }
+  assert.equal(
+    insectDefaultTrimmedCount,
+    0,
+    `Insect default Laffey before/normal must have TRIMMED_PROMPTS_COUNT = 0 (got ${insectDefaultTrimmedCount})`
+  );
+
+  // Key Insect spatial, aux, and gender-mode invariants
+  const [p01InsPov] = generateScenePrompts(
+    "P01",
+    {
+      ...createDefaultCharacterConfig(),
+      pos_male_mode: insectModeKey,
+      enable_condom: true,
+      enable_uterus_xray: true,
+      pos_stage: stageDuringKey,
+    },
+    "pov"
+  );
+  const spP01InsPov = splitPromptPosAndNeg(p01InsPov.prompt);
+  assert(
+    !spP01InsPov.posPrompt.includes("1.35::missionary::") &&
+      spP01InsPov.posPrompt.includes("1.4::from below::") &&
+      spP01InsPov.posPrompt.includes("worm's-eye view") &&
+      spP01InsPov.posPrompt.includes("1.45::thick fleshy pink insect penis::") &&
+      spP01InsPov.posPrompt.includes("clings tightly onto her front torso and thighs") &&
+      spP01InsPov.posPrompt.includes("1.35::x-ray::") &&
+      spP01InsPov.posPrompt.includes("1.4::cum in uterus::") &&
+      !/\bcondom\b/i.test(spP01InsPov.posPrompt),
+    "P01 POV insect mode must exclude missionary, apply low-angle POV, append partnerProse, keep X-Ray, and bypass condom"
+  );
+
+  const [p33Ins3rd] = generateScenePrompts(
+    "P33",
+    { ...createDefaultCharacterConfig(), pos_male_mode: insectModeKey },
+    "3rd"
+  );
+  const spP33Ins3rd = splitPromptPosAndNeg(p33Ins3rd.prompt);
+  assert(
+    spP33Ins3rd.posPrompt.includes("proboscis teasing pussy") &&
+      !spP33Ins3rd.posPrompt.includes("cunnilingus") &&
+      spP33Ins3rd.negPrompt.includes("penis from head, mouth proboscis") &&
+      !spP33Ins3rd.negPrompt.split(",").map((s) => s.trim().toLowerCase()).includes("extra legs"),
+    "P33 insect mode must apply inverted ventral override, strip cunnilingus & bare extra legs, and guard penis from head"
+  );
+
+  const [p36Ins3rd] = generateScenePrompts(
+    "P36",
+    { ...createDefaultCharacterConfig(), pos_male_mode: insectModeKey },
+    "3rd"
+  );
+  const spP36Ins3rd = splitPromptPosAndNeg(p36Ins3rd.prompt);
+  assert(
+    spP36Ins3rd.posPrompt.includes("1.45::compact fleshy pink insect penis::, clamped between bare soles") &&
+      spP36Ins3rd.negPrompt.includes("tentacles, tentacle wrap, vines"),
+    "P36 insect footjob must emit compact insect penis + clamped between bare soles + anti-vine/worm UC"
+  );
+
+  const [p56Ins3rd] = generateScenePrompts(
+    "P56",
+    { ...createDefaultCharacterConfig(), pos_male_mode: insectModeKey },
+    "3rd"
+  );
+  const spP56Ins3rd = splitPromptPosAndNeg(p56Ins3rd.prompt);
+  assert(
+    !spP56Ins3rd.posPrompt.includes("soles together") &&
+      spP56Ins3rd.posPrompt.includes("1.45::compact fleshy pink insect penis::, sole pressing insect shaft"),
+    "P56 foot_single insect mode must strip 'soles together' from posLeg"
+  );
+
+  const [p01InsNoP] = generateScenePrompts(
+    "P01",
+    { ...createDefaultCharacterConfig(), pos_male_mode: insectModeKey, pos_show_penis: false },
+    "3rd"
+  );
+  const spP01InsNoP = splitPromptPosAndNeg(p01InsNoP.prompt);
+  assert(
+    !spP01InsNoP.posPrompt.includes("insect penis") &&
+      spP01InsNoP.negPrompt.includes("penis, phallus, insect penis"),
+    "Insect mode with pos_show_penis=false must omit insect shaft and guard penis/insect penis in UC"
+  );
+
+  const [p45Ins3rd] = generateScenePrompts(
+    "P45",
+    { ...createDefaultCharacterConfig(), pos_male_mode: insectModeKey, pos_stage: stageDuringKey },
+    "3rd"
+  );
+  const spP45Ins3rd = splitPromptPosAndNeg(p45Ins3rd.prompt);
+  assert(
+    spP45Ins3rd.posPrompt.includes("1.4::insect legs teasing pussy::, 1.35::proboscis teasing groin::") &&
+      !/\bfingers\b/i.test(spP45Ins3rd.posPrompt) &&
+      spP45Ins3rd.negPrompt.includes("male hand, human fingers"),
+    "P45 manual foreplay insect mode must replace human finger organTags/organProse with insect legs & proboscis"
+  );
+
+  const [p43Ins3rd] = generateScenePrompts(
+    "P43",
+    { ...createDefaultCharacterConfig(), pos_male_mode: insectModeKey },
+    "3rd"
+  );
+  const spP43Ins3rd = splitPromptPosAndNeg(p43Ins3rd.prompt);
+  assert(
+    spP43Ins3rd.posPrompt.includes("1.6::giant insect::") &&
+      spP43Ins3rd.negPrompt.includes("insect penis"),
+    "P43 solo insect mode must keep single giant fly non-penetrative cling with insect penis in UC"
+  );
+
+  // Gender mode (femboy / futa_no_balls / futa_with_balls) across key insect poses
+  for (const gMode of ["femboy", "futa_no_balls", "futa_with_balls"] as const) {
+    for (const gPid of ["P01", "P08", "P12", "P17", "P30", "P33", "P35", "P36", "P45", "P50", "P72", "P77"] as const) {
+      const [gItem] = generateScenePrompts(
+        gPid,
+        {
+          ...createDefaultCharacterConfig(),
+          char_tag: javelinBuiltinSpec.char_tag,
+          eng_name: javelinBuiltinSpec.eng_name,
+          canon_neg_tags: m2RawPreset.canon_neg_tags as string,
+          style_preset: m2VibeStyleKey,
+          lighting_preset: resolveLightingForStyle(m2VibeStyleKey),
+          body_preset: slimTenderBodyKey,
+          bust_preset: smallBustKey,
+          pos_male_mode: insectModeKey,
+          gender_mode: gMode,
+          pos_token_limit: 400,
+        },
+        "3rd"
+      );
+      insectVerifiedCount++;
+      const spG = splitPromptPosAndNeg(gItem.prompt);
+      const negLowerSet = new Set(spG.negPrompt.split(",").map((s) => s.trim().toLowerCase()));
+      assert(
+        !negLowerSet.has("thick penis") && !negLowerSet.has("monster penis") && !negLowerSet.has("large penis"),
+        `Insect ${gMode} on ${gPid} must NOT put thick/monster/large penis in UC`
+      );
+      if (gMode === "femboy") {
+        assert(
+          !negLowerSet.has("human male") &&
+            !negLowerSet.has("male body") &&
+            !negLowerSet.has("human penis") &&
+            negLowerSet.has("insect boy") &&
+            negLowerSet.has("wings on boy"),
+          `Insect femboy on ${gPid} must unblock human male/male body/human penis and block insect boy/wings on boy`
+        );
+        if (gPid === "P01" || gPid === "P17") {
+          assert(
+            spG.posPrompt.includes("1.5::anal::") && spG.posPrompt.includes("1.45::male penetrated::"),
+            `Insect femboy on ${gPid} must convert vaginal -> anal + male penetrated`
+          );
+        }
+      } else {
+        assert(
+          !negLowerSet.has("human penis"),
+          `Insect ${gMode} on ${gPid} must unblock human penis`
+        );
+      }
+      const colsG = checkPosNegExactCollision(spG.posPrompt, spG.negPrompt);
+      assert.equal(colsG.length, 0, `Insect ${gMode} on ${gPid} pos/neg collision: ${colsG.join(", ")}`);
+      const tokG = countSeparatedT5Tokens({
+        posPrompt: spG.posPrompt,
+        sceneNegPrompt: spG.negPrompt,
+        ucPresetMode: "heavy",
+        appendQuality: true,
+      });
+      assert(
+        tokG.negTokens <= 512,
+        `Insect ${gMode} on ${gPid} exceeded 512 neg ceiling: ${tokG.negTokens}`
+      );
+    }
+  }
+
+  // Verify Feature 2: Global Solo Insect/Endurance Mode (enable_solo_insect_mode) + 5 Habituated Mild-Climax EXPRESSION_PRESETS (A/B/C/D/E)
+  const soloInsectExprKeys = {
+    composed: "🦟 C · 强装镇定·微抿唇眼角泛潮（虫子忍耐默认 · 微颤）",
+    torogao: "🦟 A · 慵懒迷离·微张喘息吐舌尖（Torogao-Lite 轻微高潮）",
+    smug: "🦟 B · 从容坏笑·戏谑享受微颤（游刃有余微高潮）",
+    dazed: "🦟 D · 失神微仰·眼神飘忽轻叹（余韵恍惚）",
+    trance_hearts: "🦟 E · 恍惚微醺·暗心形瞳淡笑（驯熟心形瞳）",
+  } as const;
+  for (const [expectedCode, exprKey] of Object.entries(soloInsectExprKeys)) {
+    const entry = EXPRESSION_PRESETS[exprKey];
+    assert(entry, `EXPRESSION_PRESETS missing habituated mild-climax preset '${exprKey}'`);
+    assert.equal(entry.code, expectedCode, `Unexpected code for '${exprKey}'`);
+    assert(Boolean(entry.extra_neg && entry.extra_neg.trim()), `Preset '${exprKey}' must define extra_neg`);
+    for (const seg of splitTopComma(entry.tags)) {
+      const trimmed = seg.trim();
+      if (/^-?\d+(?:\.\d+)?::/.test(trimmed)) continue;
+      const wc = trimmed.split(/\s+/).filter(Boolean).length;
+      assert(wc <= 3, `Habituated expr preset '${expectedCode}' unweighted tag >3w: "${trimmed}"`);
+    }
+  }
+
+  const eligibleOtherSoloIds = Object.keys(OTHER_ACTION_TEMPLATES).filter((id) => isSoloInsectEligibleScene(id));
+  const eligibleMaSoloIds = Object.keys(MULTI_ANGLE_TEMPLATES).filter((id) => isSoloInsectEligibleScene(id));
+  const allEligibleSoloInsectIds = [...eligibleOtherSoloIds, ...eligibleMaSoloIds];
+  assert.equal(eligibleOtherSoloIds.length, 153, `Expected 153 eligible other solo scenes, got ${eligibleOtherSoloIds.length}`);
+  assert.equal(eligibleMaSoloIds.length, 16, `Expected 16 eligible multi_angle solo scenes, got ${eligibleMaSoloIds.length}`);
+  assert.equal(allEligibleSoloInsectIds.length, 169, `Expected 169 total eligible solo insect scenes, got ${allEligibleSoloInsectIds.length}`);
+  assert.equal(isSoloInsectEligibleScene("MA0"), false, "MA0 three-view turnaround must be excluded");
+  for (let i = 1; i <= 8; i++) {
+    assert.equal(isSoloInsectEligibleScene(`BT0${i}`), false, `BT0${i} bathroom toy scene must be excluded`);
+  }
+  for (const duoExcl of ["KTD01", "PLD01", "CV04", "HWD01", "PS01", "CP01", "CAR01", "MTS01", "BCH01"]) {
+    assert.equal(isSoloInsectEligibleScene(duoExcl), false, `Duo/partner scene ${duoExcl} must be excluded`);
+  }
+
+  const noFacePovSoloSet = new Set(["SF15", "AFD14", "BCH19"]);
+  let soloInsectVerifiedCount = 0;
+  let soloInsectDefaultMaxPos = 0;
+  let soloInsectDefaultMaxNeg = 0;
+  let soloInsectM6MaxNeg = 0;
+  let soloInsectM2MaxNeg = 0;
+  let soloInsectTrimmedCount = 0;
+
+  for (const sid of allEligibleSoloInsectIds) {
+    const isNoFace = noFacePovSoloSet.has(sid);
+    // (1) Default Laffey (Auto Expression -> auto-applies Scheme C composed, skipped on no_face_pov)
+    const [defItem] = generateScenePrompts(
+      sid,
+      {
+        ...createDefaultCharacterConfig(),
+        enable_solo_insect_mode: true,
+        solo_spread_mode: "cum",
+        enable_condom: true,
+      },
+      "3rd"
+    );
+    soloInsectVerifiedCount++;
+    assert(!defItem.prompt.startsWith("[Base Prompt]"), `SoloInsect ${sid} must remain Single-Box`);
+    assert(!hasNestedWeightColon(defItem.prompt), `SoloInsect ${sid} has nested/unbalanced ::`);
+    const spDef = splitPromptPosAndNeg(defItem.prompt);
+    const colsDef = checkPosNegExactCollision(spDef.posPrompt, spDef.negPrompt);
+    assert.equal(colsDef.length, 0, `SoloInsect ${sid} default pos/neg collision: ${colsDef.join(", ")}`);
+    assert(
+      spDef.posPrompt.includes("1.6::giant insect::") &&
+        spDef.posPrompt.includes("six jointed insect legs") &&
+        spDef.posPrompt.includes("1.45::thick fleshy pink insect penis::") &&
+        spDef.negPrompt.includes("small bugs, small insects, insect swarm") &&
+        spDef.negPrompt.includes("disconnected insect legs") &&
+        spDef.negPrompt.includes("detached penis, floating penis, disembodied penis") &&
+        !defItem.subTitle.includes("[🛡️安全套]") &&
+        !defItem.subTitle.includes("[💧掰开+白流出]") &&
+        !defItem.subTitle.includes("[🫶掰开差分]"),
+      `SoloInsect ${sid} missing core insect/penetration/UC anchors or leaked condom/spread`
+    );
+    if (isNoFace) {
+      assert(
+        spDef.posPrompt.includes("subtle tremor lines") &&
+          !spDef.posPrompt.includes("1.4::composed::") &&
+          !spDef.posPrompt.includes("1.35::clenched lips::"),
+        `SoloInsect no_face_pov ${sid} must emit subtle tremor lines only without facial expression tags`
+      );
+    } else {
+      assert(
+        spDef.posPrompt.includes("1.4::composed::") &&
+          spDef.posPrompt.includes("1.35::clenched lips::"),
+        `SoloInsect ${sid} with Auto expression must auto-apply Scheme C composed`
+      );
+    }
+    // Check 0 unweighted >=8-word tags
+    const defSegs = splitTopComma(spDef.posPrompt);
+    const defProseIdx = defSegs.findIndex(
+      (s) => /^(?:Laffey|Javelin|A giant fly clings)\b/.test(s.trim()) && !s.includes("::")
+    );
+    const defTagSegs = defProseIdx >= 0 ? defSegs.slice(0, defProseIdx) : defSegs;
+    for (const seg of defTagSegs) {
+      const trimmed = seg.trim();
+      if (/[.!?]$/.test(trimmed)) continue;
+      if (trimmed.includes("::")) continue;
+      const wc = trimmed.split(/\s+/).filter(Boolean).length;
+      assert(wc <= 7, `SoloInsect ${sid} emitted unweighted >=8w tag (${wc}w): "${trimmed}"`);
+    }
+    const tokDef = countSeparatedT5Tokens({
+      posPrompt: spDef.posPrompt,
+      sceneNegPrompt: spDef.negPrompt,
+      ucPresetMode: "heavy",
+      appendQuality: true,
+    });
+    soloInsectDefaultMaxPos = Math.max(soloInsectDefaultMaxPos, tokDef.posTokens);
+    soloInsectDefaultMaxNeg = Math.max(soloInsectDefaultMaxNeg, tokDef.negTokens);
+    if (tokDef.posTokens > 500) soloInsectTrimmedCount++;
+    assert(
+      tokDef.posTokens <= 500 && tokDef.negTokens <= 512,
+      `SoloInsect ${sid} default exceeded T5 ceiling: pos=${tokDef.posTokens}/500, neg=${tokDef.negTokens}/512`
+    );
+
+    // (2) M6-Tune2 + Slim-Tender + small breasts + Scheme B smug + heavy UC (verifies m6On exemption!)
+    const [m6Item] = generateScenePrompts(
+      sid,
+      {
+        ...createDefaultCharacterConfig(),
+        char_tag: javelinBuiltinSpec.char_tag,
+        eng_name: javelinBuiltinSpec.eng_name,
+        canon_neg_tags: m2RawPreset.canon_neg_tags as string,
+        style_preset: m6Tune2StyleKey,
+        lighting_preset: resolveLightingForStyle(m6Tune2StyleKey),
+        body_preset: slimTenderBodyKey,
+        bust_preset: smallBustKey,
+        enable_solo_insect_mode: true,
+        expr_preset: soloInsectExprKeys.smug,
+      },
+      "3rd"
+    );
+    soloInsectVerifiedCount++;
+    const spM6S = splitPromptPosAndNeg(m6Item.prompt);
+    const colsM6S = checkPosNegExactCollision(spM6S.posPrompt, spM6S.negPrompt);
+    assert.equal(colsM6S.length, 0, `SoloInsect M6-Tune2 ${sid} collision: ${colsM6S.join(", ")}`);
+    if (!isNoFace) {
+      assert(
+        spM6S.posPrompt.includes("1.35::seductive smile::") &&
+          spM6S.posPrompt.includes("1.3::bedroom eyes::"),
+        `SoloInsect M6-Tune2 ${sid} smug preset must be exempted from m6On seductive smile/bedroom eyes rewrite`
+      );
+    }
+    const tokM6S = countSeparatedT5Tokens({
+      posPrompt: spM6S.posPrompt,
+      sceneNegPrompt: spM6S.negPrompt,
+      ucPresetMode: "heavy",
+      appendQuality: true,
+    });
+    soloInsectM6MaxNeg = Math.max(soloInsectM6MaxNeg, tokM6S.negTokens);
+    assert(
+      tokM6S.posTokens <= 512 && tokM6S.negTokens <= 512,
+      `SoloInsect M6-Tune2 ${sid} exceeded ceiling: pos=${tokM6S.posTokens}, neg=${tokM6S.negTokens}`
+    );
+
+    // (3) M2 3-Vibe (400 cap) + Slim-Tender + small breasts + heavy UC
+    const [m2Item] = generateScenePrompts(
+      sid,
+      {
+        ...createDefaultCharacterConfig(),
+        char_tag: javelinBuiltinSpec.char_tag,
+        eng_name: javelinBuiltinSpec.eng_name,
+        canon_neg_tags: m2RawPreset.canon_neg_tags as string,
+        style_preset: m2VibeStyleKey,
+        lighting_preset: resolveLightingForStyle(m2VibeStyleKey),
+        body_preset: slimTenderBodyKey,
+        bust_preset: smallBustKey,
+        enable_solo_insect_mode: true,
+        pos_token_limit: 400,
+      },
+      "3rd"
+    );
+    soloInsectVerifiedCount++;
+    const spM2S = splitPromptPosAndNeg(m2Item.prompt);
+    const colsM2S = checkPosNegExactCollision(spM2S.posPrompt, spM2S.negPrompt);
+    assert.equal(colsM2S.length, 0, `SoloInsect M2 3-Vibe ${sid} collision: ${colsM2S.join(", ")}`);
+    assert(
+      spM2S.posPrompt.includes("1.6::giant insect::") &&
+        spM2S.posPrompt.includes("six jointed insect legs") &&
+        spM2S.posPrompt.includes("1.45::thick fleshy pink insect penis::"),
+      `SoloInsect M2 3-Vibe ${sid} dropped front-anchored insect tags under 400-cap`
+    );
+    const tokM2S = countSeparatedT5Tokens({
+      posPrompt: spM2S.posPrompt,
+      sceneNegPrompt: spM2S.negPrompt,
+      ucPresetMode: "heavy",
+      appendQuality: true,
+    });
+    soloInsectM2MaxNeg = Math.max(soloInsectM2MaxNeg, tokM2S.negTokens);
+    assert(
+      tokM2S.negTokens <= 512,
+      `SoloInsect M2 3-Vibe ${sid} neg exceeded 512: ${tokM2S.negTokens}`
+    );
+  }
+  assert.equal(
+    soloInsectTrimmedCount,
+    0,
+    `SoloInsect default Laffey must have TRIMMED_PROMPTS_COUNT = 0 (got ${soloInsectTrimmedCount})`
+  );
+
+  // Verify all 5 expressions A~E in solo-insect mode & standalone collision-free on SF09/SF28/KT22/KT30/AFD08/CAR24/BCH16/MA11
+  for (const exprKey of Object.values(soloInsectExprKeys)) {
+    for (const sid of ["CAR21", "AFD01", "ONS12", "SF01", "KT01", "MA1"] as const) {
+      const [eItem] = generateScenePrompts(
+        sid,
+        {
+          ...createDefaultCharacterConfig(),
+          enable_solo_insect_mode: true,
+          expr_preset: exprKey,
+        },
+        "3rd"
+      );
+      soloInsectVerifiedCount++;
+      const spE = splitPromptPosAndNeg(eItem.prompt);
+      assert.equal(
+        checkPosNegExactCollision(spE.posPrompt, spE.negPrompt).length,
+        0,
+        `SoloInsect ${sid} with expr '${exprKey}' had pos/neg collision`
+      );
+      const tokE = countSeparatedT5Tokens({
+        posPrompt: spE.posPrompt,
+        sceneNegPrompt: spE.negPrompt,
+        ucPresetMode: "heavy",
+        appendQuality: true,
+      });
+      assert(tokE.posTokens <= 512 && tokE.negTokens <= 512, `SoloInsect ${sid} expr '${exprKey}' exceeded 512`);
+    }
+    for (const colSid of ["SF09", "SF28", "KT22", "KT30", "AFD08", "CAR24", "BCH16", "MA11"] as const) {
+      const [stItem] = generateScenePrompts(
+        colSid,
+        {
+          ...createDefaultCharacterConfig(),
+          enable_solo_insect_mode: false,
+          expr_preset: exprKey,
+        },
+        "3rd"
+      );
+      soloInsectVerifiedCount++;
+      const spSt = splitPromptPosAndNeg(stItem.prompt);
+      const colsSt = checkPosNegExactCollision(spSt.posPrompt, spSt.negPrompt);
+      assert.equal(
+        colsSt.length,
+        0,
+        `Standalone expr '${exprKey}' on ${colSid} had pos/neg collision: ${colsSt.join(", ")}`
+      );
+      const tokSt = countSeparatedT5Tokens({
+        posPrompt: spSt.posPrompt,
+        sceneNegPrompt: spSt.negPrompt,
+        ucPresetMode: "heavy",
+        appendQuality: true,
+      });
+      assert(tokSt.negTokens <= 512, `Standalone expr '${exprKey}' on ${colSid} neg exceeded 512: ${tokSt.negTokens}`);
+    }
+  }
+
+  // Edge-case spatial checks: r2 frontal clinging-between-thighs & InkV2 CAR21 full-prose survival across all 5 expressions A~E
+  for (const [code, exprKey] of Object.entries(soloInsectExprKeys)) {
+    const [carInk] = generateScenePrompts(
+      "CAR21",
+      {
+        ...createDefaultCharacterConfig(),
+        char_tag: javelinBuiltinSpec.char_tag,
+        eng_name: javelinBuiltinSpec.eng_name,
+        canon_neg_tags: m2RawPreset.canon_neg_tags as string,
+        style_preset: inkV2Key,
+        lighting_preset: resolveLightingForStyle(inkV2Key),
+        enable_solo_insect_mode: true,
+        expr_preset: code === "composed" ? createDefaultCharacterConfig().expr_preset : exprKey,
+      },
+      "3rd"
+    );
+    const spCarInk = splitPromptPosAndNeg(carInk.prompt);
+    const tokCarInk = countSeparatedT5Tokens({
+      posPrompt: spCarInk.posPrompt,
+      sceneNegPrompt: spCarInk.negPrompt,
+      ucPresetMode: "heavy",
+      appendQuality: true,
+    });
+    assert(
+      spCarInk.posPrompt.includes("1.45::clinging between thighs::") &&
+        spCarInk.posPrompt.includes("A giant fly clings between Javelin's thighs as its chitin abdomen tapers into a pink shaft entering from the front, while she stays poised ") &&
+        spCarInk.posPrompt.includes(EXPRESSION_PRESETS[exprKey].prose) &&
+        spCarInk.negPrompt.includes("detached penis, floating penis, disembodied penis") &&
+        tokCarInk.posTokens <= 500 &&
+        tokCarInk.negTokens <= 512,
+      `InkV2 CAR21 r2 '${code}' must preserve full 2-clause fly-first prose + clinging between thighs <=500 pos / <=512 neg (got pos=${tokCarInk.posTokens}, neg=${tokCarInk.negTokens})`
+    );
+  }
+
+  // Regression tests for char_tag protection (5+ word skin tag + 6w OC extra_char_tags), front-slot charCore ordering, and ONS11 rear-cling + after-sex strip
+  const longSkinCharTag = "javelin (beach picnic!) (azur lane)";
+  const longOcExtraTags = "purple hair, twin braids, ribbon, hair ornament with small blue bow";
+  for (const sid of allEligibleSoloInsectIds) {
+    for (const prof of [
+      { name: "InkV2", style: inkV2Key, limit: 502 },
+      { name: "M2_400", style: m2VibeStyleKey, limit: 400 },
+    ] as const) {
+      const [idItem] = generateScenePrompts(
+        sid,
+        {
+          ...createDefaultCharacterConfig(),
+          char_tag: longSkinCharTag,
+          eng_name: "Javelin",
+          extra_char_tags: longOcExtraTags,
+          canon_neg_tags: m2RawPreset.canon_neg_tags as string,
+          style_preset: prof.style,
+          lighting_preset: resolveLightingForStyle(prof.style),
+          body_preset: slimTenderBodyKey,
+          bust_preset: smallBustKey,
+          enable_solo_insect_mode: true,
+          pos_token_limit: prof.limit,
+        },
+        "3rd"
+      );
+      const spId = splitPromptPosAndNeg(idItem.prompt);
+      assert(
+        spId.posPrompt.includes(longSkinCharTag) &&
+          spId.posPrompt.includes("hair ornament with small blue bow") &&
+          spId.posPrompt.includes("1.6::giant insect::") &&
+          spId.posPrompt.includes("1.45::thick fleshy pink insect penis::"),
+        `char_tag protection regression on ${sid} (${prof.name}): lost char_tag, extra_char_tags, or core insect anchor`
+      );
+      const tokId = countSeparatedT5Tokens({
+        posPrompt: spId.posPrompt,
+        sceneNegPrompt: spId.negPrompt,
+        ucPresetMode: "heavy",
+        appendQuality: true,
+      });
+      assert(
+        tokId.posTokens <= prof.limit + 2 && tokId.negTokens <= 512,
+        `char_tag protection ${sid} (${prof.name}) exceeded cap: pos=${tokId.posTokens}/${prof.limit}, neg=${tokId.negTokens}/512`
+      );
+    }
+  }
+  for (const slotSid of ["ONS11", "ONS47", "CAR21", "MA1"] as const) {
+    const [slotItem] = generateScenePrompts(
+      slotSid,
+      {
+        ...createDefaultCharacterConfig(),
+        char_tag: longSkinCharTag,
+        eng_name: "Javelin",
+        style_preset: inkV2Key,
+        lighting_preset: resolveLightingForStyle(inkV2Key),
+        enable_solo_insect_mode: true,
+      },
+      "3rd"
+    );
+    const spSlot = splitPromptPosAndNeg(slotItem.prompt);
+    const charIdx = spSlot.posPrompt.indexOf(longSkinCharTag);
+    const insectIdx = spSlot.posPrompt.indexOf("1.6::giant insect::");
+    assert(
+      charIdx >= 0 && insectIdx > charIdx,
+      `${slotSid} must place charCoreUsed (${charIdx}) ahead of soloInsectPrefix (${insectIdx})`
+    );
+    if (slotSid === "ONS11") {
+      assert(
+        spSlot.posPrompt.includes("1.45::clinging to back::, gripping hips") &&
+          !spSlot.posPrompt.includes("clinging between thighs") &&
+          !/\bafter sex\b/i.test(spSlot.posPrompt) &&
+          spSlot.posPrompt.includes("cumdrip"),
+        "ONS11 must route to rear back-cling, strip contradictory 'after sex', and preserve 'cumdrip'"
+      );
+    }
+  }
+  for (const beckId of ["CAR21", "CAR25", "ONS27"] as const) {
+    const [bItem] = generateScenePrompts(
+      beckId,
+      { ...createDefaultCharacterConfig(), enable_solo_insect_mode: true },
+      "3rd"
+    );
+    const spB = splitPromptPosAndNeg(bItem.prompt);
+    assert(
+      !/\bbeckoning\b/i.test(spB.posPrompt) && spB.posPrompt.includes("hand resting casually"),
+      `SoloInsect ${beckId} must sanitize 'beckoning' to hand resting casually`
+    );
+  }
+  for (const proneId of ["MA9", "MA10", "BCH18"] as const) {
+    const [pItem] = generateScenePrompts(
+      proneId,
+      { ...createDefaultCharacterConfig(), enable_solo_insect_mode: true },
+      "3rd"
+    );
+    const spP = splitPromptPosAndNeg(pItem.prompt);
+    assert(
+      spP.posPrompt.includes("1.45::clinging to back::, gripping hips"),
+      `SoloInsect prone scene ${proneId} must route to rear back-cling`
+    );
+  }
+  for (const widenId of ["MA3", "MA4", "MA7"] as const) {
+    const [wItem] = generateScenePrompts(
+      widenId,
+      { ...createDefaultCharacterConfig(), enable_solo_insect_mode: true },
+      "3rd"
+    );
+    const spW = splitPromptPosAndNeg(wItem.prompt);
+    assert(
+      spW.posPrompt.includes("cowboy shot") &&
+        !/\b(upper body|close-up|portrait)\b/i.test(spW.posPrompt),
+      `SoloInsect ${widenId} must widen tight crop to cowboy shot`
+    );
+  }
+  for (const bikId of ["BCH18", "BCH19"] as const) {
+    const [bkItem] = generateScenePrompts(
+      bikId,
+      { ...createDefaultCharacterConfig(), enable_solo_insect_mode: true },
+      "3rd"
+    );
+    const spBk = splitPromptPosAndNeg(bkItem.prompt);
+    assert(
+      spBk.posPrompt.includes("bikini aside") && !/\bbikini aside\b/i.test(spBk.negPrompt),
+      `SoloInsect ${bikId} must inject and unblock bikini aside`
+    );
+  }
+  const [afd14Item] = generateScenePrompts(
+    "AFD14",
+    { ...createDefaultCharacterConfig(), enable_solo_insect_mode: true },
+    "3rd"
+  );
+  const spAfd14 = splitPromptPosAndNeg(afd14Item.prompt);
+  assert(
+    spAfd14.posPrompt.includes("skirt lift") && !/\bskirt lift\b/i.test(spAfd14.negPrompt),
+    "SoloInsect AFD14 must inject and unblock skirt lift"
+  );
+
+  // Gender mode (femboy / futa_no_balls / futa_with_balls) across key solo-insect scenes (incl. MA7E early-return!)
+  for (const gMode of ["femboy", "futa_no_balls", "futa_with_balls"] as const) {
+    for (const gSid of ["CAR21", "AFD01", "ONS12", "SF01", "KT01", "PL01", "BCH18", "MA1", "MA7A", "MA7E"] as const) {
+      const [gsItem] = generateScenePrompts(
+        gSid,
+        {
+          ...createDefaultCharacterConfig(),
+          char_tag: javelinBuiltinSpec.char_tag,
+          eng_name: javelinBuiltinSpec.eng_name,
+          canon_neg_tags: m2RawPreset.canon_neg_tags as string,
+          style_preset: m2VibeStyleKey,
+          lighting_preset: resolveLightingForStyle(m2VibeStyleKey),
+          body_preset: slimTenderBodyKey,
+          bust_preset: smallBustKey,
+          enable_solo_insect_mode: true,
+          gender_mode: gMode,
+          pos_token_limit: 400,
+        },
+        "3rd"
+      );
+      soloInsectVerifiedCount++;
+      const spGs = splitPromptPosAndNeg(gsItem.prompt);
+      const negSet = new Set(spGs.negPrompt.split(",").map((s) => s.trim().toLowerCase()));
+      assert(
+        !negSet.has("thick penis") && !negSet.has("monster penis") && !negSet.has("large penis") && !negSet.has("huge penis"),
+        `SoloInsect ${gMode} on ${gSid} must NOT block thick/monster/large/huge penis`
+      );
+      if (gSid === "MA7E" && gMode !== "femboy") {
+        assert(
+          !negSet.has("extra penis") && !negSet.has("duplicate penis") && !negSet.has("two penises"),
+          `SoloInsect ${gMode} on MA7E must unblock extra/duplicate/two penises in early-return`
+        );
+      }
+      const colsGs = checkPosNegExactCollision(spGs.posPrompt, spGs.negPrompt);
+      assert.equal(colsGs.length, 0, `SoloInsect ${gMode} on ${gSid} collision: ${colsGs.join(", ")}`);
+      const tokGs = countSeparatedT5Tokens({
+        posPrompt: spGs.posPrompt,
+        sceneNegPrompt: spGs.negPrompt,
+        ucPresetMode: "heavy",
+        appendQuality: true,
+      });
+      assert(tokGs.negTokens <= 512, `SoloInsect ${gMode} on ${gSid} neg exceeded 512: ${tokGs.negTokens}`);
+    }
+  }
+
   console.log(
-    `PASS: Studio 2.0 Verified (${totalPrompts} scene prompts + 120 SF01~SF30 + ${kitchenVerifiedCount} Kitchen KTD01~KTD60/KT01~KT46 [maxPos=${maxKitchenPosTokens}<=500, MultiBox490=${maxMultiBox490PosTokens}<=490] + ${poolVerifiedCount} Pool PLD01~PLD22/PL01~PL11 [maxPos=${maxPoolPosTokens}<=500, PLD18=${maxPld18PosTokens}<=490] + ${specimenVerifiedCount} Specimen CV01~CV07 [maxPos=${maxSpecimenPosTokens}<=500, maxNeg=${maxSpecimenNegTokens}<=512] + ${bathroomVerifiedCount} Bathroom BT01~BT08 [maxPos=${maxBathroomPosTokens}<=500, maxNeg=${maxBathroomNegTokens}<=512] + ${houseworkVerifiedCount} Housework HWD01~HWD15 [maxPos=${maxHouseworkPosTokens}<=500, MultiBox490=${maxHouseworkMultiBoxPosTokens}<=490, maxNeg=${maxHouseworkNegTokens}<=512] + ${photoSubVerifiedCount} PhotoSubstitute PS01~PS04 [maxPos=${maxPhotoSubPosTokens}<=500, PS02=${maxPs02MultiBoxTokens}<=490, maxNeg=${maxPhotoSubNegTokens}<=512] + ${campingVerifiedCount} Camping CP01~CP12 [maxPos=${maxCampingPosTokens}<=500, MultiBox490=${maxCampingMultiBoxPosTokens}<=490, maxNeg=${maxCampingNegTokens}<=512] + ${afdVerifiedCount} AftersexDrip AFD01~AFD15 [maxPos=${maxAfdPosTokens}<=500, maxNeg=${maxAfdNegTokens}<=512] + ${onsenVerifiedCount} OnsenYukata ONS01~ONS55 [maxPos=${maxOnsenPosTokens}<=500, MultiBox490=${maxOnsenMultiBoxPosTokens}<=490, maxNeg=${maxOnsenNegTokens}<=512] + ${onsenSoloSpreadVerifiedCount} OnsenSoloSpread3Stage [maxPos=${maxOnsenSpreadPosTokens}<=500, maxNeg=${maxOnsenSpreadNegTokens}<=512] + ${carVerifiedCount} CarDuo CAR01~CAR20 [maxPos=${maxCarPosTokens}<=500, MultiBox490=${maxCarMultiBoxPosTokens}<=490, maxNeg=${maxCarNegTokens}<=512] + ${carSoloVerifiedCount} CarSolo3Stage CAR21~CAR25 [maxPos=${maxCarSoloPosTokens}<=500, maxNeg=${maxCarSoloNegTokens}<=512] + ${mtsVerifiedCount} Matsuri MTS01~MTS15 [maxPos=${maxMtsPosTokens}<=500, MultiBox490=${maxMtsMultiBoxPosTokens}<=490, maxNeg=${maxMtsNegTokens}<=512] + ${bchVerifiedCount} BeachPicnic BCH01~BCH23 [maxPos=${maxBchPosTokens}<=500, MultiBox490=${maxBchMultiBoxPosTokens}<=490, maxNeg=${maxBchNegTokens}<=512] = ${totalPrompts + 120 + kitchenVerifiedCount + poolVerifiedCount + specimenVerifiedCount + bathroomVerifiedCount + houseworkVerifiedCount + photoSubVerifiedCount + campingVerifiedCount + afdVerifiedCount + onsenVerifiedCount + onsenSoloSpreadVerifiedCount + carVerifiedCount + carSoloVerifiedCount + mtsVerifiedCount + bchVerifiedCount} total prompts: 109 Positions x2 + MA0~MA11 + 348 Other Actions + 33 3-Stage Solo Spread CG Variations + Free Action, 6 Swimwear Outfits + Scene-Bound Venue Lighting + CV01~CV07 + BT01~BT08 + HWD01~HWD15 + PS01~PS04 + CP01~CP12 + AFD01~AFD15 + ONS01~ONS55 + CAR01~CAR25 + MTS01~MTS15 + BCH01~BCH23 Locks Verified, T5 32k vocab, Embedded M2 3-Slot Vibe + DPM++ 2M, Persistent Preset Delete, Local+LAN+Remote MCP Bridge Ready, zero Python).`
+    `PASS: Studio 2.0 Verified (${totalPrompts} scene prompts + ${insectVerifiedCount} InsectPartner AllPos P01~P77 [defaultMaxPos=${insectDefaultMaxPos}<=500, trimmed=${insectDefaultTrimmedCount}, defaultMaxNeg=${insectDefaultMaxNeg}<=512, m6MaxNeg=${insectM6MaxNeg}<=512, m2MaxNeg=${insectM2MaxNeg}<=512] + ${soloInsectVerifiedCount} SoloInsectEndurance 169 scenes [defaultMaxPos=${soloInsectDefaultMaxPos}<=500, trimmed=${soloInsectTrimmedCount}, defaultMaxNeg=${soloInsectDefaultMaxNeg}<=512, m6MaxNeg=${soloInsectM6MaxNeg}<=512, m2MaxNeg=${soloInsectM2MaxNeg}<=512] + 120 SF01~SF30 + ${kitchenVerifiedCount} Kitchen KTD01~KTD60/KT01~KT46 [maxPos=${maxKitchenPosTokens}<=500, MultiBox490=${maxMultiBox490PosTokens}<=490] + ${poolVerifiedCount} Pool PLD01~PLD22/PL01~PL11 [maxPos=${maxPoolPosTokens}<=500, PLD18=${maxPld18PosTokens}<=490] + ${specimenVerifiedCount} Specimen CV01~CV07 [maxPos=${maxSpecimenPosTokens}<=500, maxNeg=${maxSpecimenNegTokens}<=512] + ${bathroomVerifiedCount} Bathroom BT01~BT08 [maxPos=${maxBathroomPosTokens}<=500, maxNeg=${maxBathroomNegTokens}<=512] + ${houseworkVerifiedCount} Housework HWD01~HWD15 [maxPos=${maxHouseworkPosTokens}<=500, MultiBox490=${maxHouseworkMultiBoxPosTokens}<=490, maxNeg=${maxHouseworkNegTokens}<=512] + ${photoSubVerifiedCount} PhotoSubstitute PS01~PS04 [maxPos=${maxPhotoSubPosTokens}<=500, PS02=${maxPs02MultiBoxTokens}<=490, maxNeg=${maxPhotoSubNegTokens}<=512] + ${campingVerifiedCount} Camping CP01~CP12 [maxPos=${maxCampingPosTokens}<=500, MultiBox490=${maxCampingMultiBoxPosTokens}<=490, maxNeg=${maxCampingNegTokens}<=512] + ${afdVerifiedCount} AftersexDrip AFD01~AFD15 [maxPos=${maxAfdPosTokens}<=500, maxNeg=${maxAfdNegTokens}<=512] + ${onsenVerifiedCount} OnsenYukata ONS01~ONS55 [maxPos=${maxOnsenPosTokens}<=500, MultiBox490=${maxOnsenMultiBoxPosTokens}<=490, maxNeg=${maxOnsenNegTokens}<=512] + ${onsenSoloSpreadVerifiedCount} OnsenSoloSpread3Stage [maxPos=${maxOnsenSpreadPosTokens}<=500, maxNeg=${maxOnsenSpreadNegTokens}<=512] + ${carVerifiedCount} CarDuo CAR01~CAR20 [maxPos=${maxCarPosTokens}<=500, MultiBox490=${maxCarMultiBoxPosTokens}<=490, maxNeg=${maxCarNegTokens}<=512] + ${carSoloVerifiedCount} CarSolo3Stage CAR21~CAR25 [maxPos=${maxCarSoloPosTokens}<=500, maxNeg=${maxCarSoloNegTokens}<=512] + ${mtsVerifiedCount} Matsuri MTS01~MTS15 [maxPos=${maxMtsPosTokens}<=500, MultiBox490=${maxMtsMultiBoxPosTokens}<=490, maxNeg=${maxMtsNegTokens}<=512] + ${bchVerifiedCount} BeachPicnic BCH01~BCH23 [maxPos=${maxBchPosTokens}<=500, MultiBox490=${maxBchMultiBoxPosTokens}<=490, maxNeg=${maxBchNegTokens}<=512] = ${totalPrompts + insectVerifiedCount + soloInsectVerifiedCount + 120 + kitchenVerifiedCount + poolVerifiedCount + specimenVerifiedCount + bathroomVerifiedCount + houseworkVerifiedCount + photoSubVerifiedCount + campingVerifiedCount + afdVerifiedCount + onsenVerifiedCount + onsenSoloSpreadVerifiedCount + carVerifiedCount + carSoloVerifiedCount + mtsVerifiedCount + bchVerifiedCount} total prompts: 109 Positions x2 + MA0~MA11 + 348 Other Actions + 33 3-Stage Solo Spread CG Variations + Free Action, 6 Swimwear Outfits + Scene-Bound Venue Lighting + CV01~CV07 + BT01~BT08 + HWD01~HWD15 + PS01~PS04 + CP01~CP12 + AFD01~AFD15 + ONS01~ONS55 + CAR01~CAR25 + MTS01~MTS15 + BCH01~BCH23 Locks Verified, T5 32k vocab, Embedded M2 3-Slot Vibe + DPM++ 2M, Persistent Preset Delete, Local+LAN+Remote MCP Bridge Ready, zero Python).`
   );
 }
 
