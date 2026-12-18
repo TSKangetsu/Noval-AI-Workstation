@@ -44,6 +44,18 @@ import {
   FOOT_ANAT_UC,
   FUTA_APRON_NO_LEGWEAR,
   FUTA_NAKED_APRON_CORE,
+  HOSPITAL_ANTI_BEDROOM_UC,
+  HOSPITAL_ANTI_GORE_UC,
+  HOSPITAL_ANTI_MASK_UC,
+  HOSPITAL_CANON_UNIFORM_BAN_UC,
+  HOSPITAL_CROWD_GUARD_UC,
+  HOSPITAL_FOOT_ANAT_UC,
+  HOSPITAL_LIGHT_DEFAULTS,
+  HOSPITAL_PATIENT_UNIFORM_BAN_UC,
+  HOSPITAL_PURE_SPREAD_ANTI_CUM_UC,
+  HOSPITAL_SOLO_PARTNER_BAN_UC,
+  HOSPITAL_SOLO_SPREAD_EXTRA_UC,
+  HOSPITAL_SPECULUM_HARDWARE_UC,
   isSoloInsectEligibleScene,
   JAVELIN_BEACH_SKIN_INJECTION,
   KITCHEN_LANDSCAPE_ANTI_LETTERBOX_UC,
@@ -4468,6 +4480,20 @@ export function generateScenePrompts(
     const isBeachNightBonfire =
       !isExplicitDedicatedLight &&
       Boolean(tpl.is_beach_scene && tpl.beach_light_mode === "moonlit_bonfire_cove");
+    const hospitalLightSpec = tpl.hospital_light_mode
+      ? HOSPITAL_LIGHT_DEFAULTS[tpl.hospital_light_mode]
+      : undefined;
+    const isHospitalNonDaylight =
+      !isExplicitDedicatedLight &&
+      Boolean(
+        tpl.is_hospital_scene &&
+          tpl.hospital_light_mode &&
+          tpl.hospital_light_mode !== "ward_curtain_daylight" &&
+          tpl.hospital_light_mode !== "morning_rounds_sunlit"
+      );
+    const isHospitalNoBacklight =
+      !isExplicitDedicatedLight &&
+      Boolean(tpl.is_hospital_scene && hospitalLightSpec && !hospitalLightSpec.backlit);
     const isExplicitNonSunlit =
       isExplicitDedicatedLight &&
       sfLightEntry.code !== "kitchen_sunlit_pendant" &&
@@ -4509,6 +4535,7 @@ export function generateScenePrompts(
         isCarNonDaylight ||
         isMatsuriNonDaylight ||
         isBeachNonDaylight ||
+        isHospitalNonDaylight ||
         isExplicitNonSunlit)
     ) {
       headStripSet.add("sunlight");
@@ -4538,7 +4565,8 @@ export function generateScenePrompts(
       ((isOnsenNonDaylight && !/\bbacklight/i.test(tpl.light_tags)) ||
         isCarNoBacklight ||
         isMatsuriNoBacklight ||
-        isBeachNoBacklight)
+        isBeachNoBacklight ||
+        isHospitalNoBacklight)
     ) {
       headStripSet.add("backlighting");
     }
@@ -4653,6 +4681,7 @@ export function generateScenePrompts(
         isMatsuriNoBacklight ||
         isBeachNoBacklight ||
         isBeachNightBonfire ||
+        isHospitalNoBacklight ||
         (!isExplicitDedicatedLight && tpl.camping_light_mode === "warm_campfire_ember")
           ? SF_BASE_CEL_LIGHT_NO_BACKLIGHT
           : SF_BASE_CEL_LIGHT_BACKLIT;
@@ -4670,7 +4699,8 @@ export function generateScenePrompts(
         tpl.is_onsen_scene ||
         tpl.is_car_scene ||
         tpl.is_matsuri_scene ||
-        tpl.is_beach_scene) &&
+        tpl.is_beach_scene ||
+        tpl.is_hospital_scene) &&
       (genderMode === "futa_no_balls" || genderMode === "futa_with_balls") &&
       headUsed.includes("0.50::artist:doshimash0::") &&
       !headUsed.includes("artist:pija")
@@ -4771,7 +4801,8 @@ export function generateScenePrompts(
       (tpl.is_onsen_scene && !tpl.is_onsen_duo) ||
       (tpl.is_car_scene && Boolean(tpl.is_car_solo)) ||
       (tpl.is_matsuri_scene && Boolean(tpl.is_matsuri_solo)) ||
-      (tpl.is_beach_scene && Boolean(tpl.is_beach_solo));
+      (tpl.is_beach_scene && Boolean(tpl.is_beach_solo)) ||
+      (tpl.is_hospital_scene && Boolean(tpl.is_hospital_solo));
     const soloSpreadSpec =
       soloSpreadMode !== "off" && isSoloSpreadEligibleScene ? tpl.solo_spread_spec : undefined;
     const soloSpreadActive = Boolean(soloSpreadSpec);
@@ -4820,7 +4851,11 @@ export function generateScenePrompts(
     if (genderMode === "femboy") {
       actorTags =
         (tpl.is_aftersex_drip_scene ||
-          ((tpl.is_onsen_scene || tpl.is_car_solo || tpl.is_matsuri_solo || tpl.is_beach_solo) &&
+          ((tpl.is_onsen_scene ||
+            tpl.is_car_solo ||
+            tpl.is_matsuri_solo ||
+            tpl.is_beach_solo ||
+            tpl.is_hospital_solo) &&
             tpl.chest_covered)) &&
         useSceneOutfit
           ? "1.55::1boy::, solo, 1.6::otoko no ko::, 1.5::crossdressing::, 1.25::short male::, 1.55::flat chest::, 1.4::flat male chest::, hairless torso"
@@ -4835,7 +4870,11 @@ export function generateScenePrompts(
     } else if (genderMode === "futa_no_balls") {
       actorTags = intactBeachFutaAftermath
         ? "1girl, solo, 1.6::futanari::, 1.5::futa without balls::"
-        : tpl.is_onsen_scene || tpl.is_car_solo || tpl.is_matsuri_solo || tpl.is_beach_solo
+        : tpl.is_onsen_scene ||
+            tpl.is_car_solo ||
+            tpl.is_matsuri_solo ||
+            tpl.is_beach_solo ||
+            tpl.is_hospital_solo
           ? "1girl, solo, 1.6::futanari::, 1.5::futa without balls::, 1.4::small penis::"
           : "1girl, solo, 1.55::futanari::, 1.45::futa without balls::";
       genderActionTags = splitTopLevelCommaSegments(rawFutaActionTags)
@@ -4846,7 +4885,7 @@ export function generateScenePrompts(
             bare !== "testicles" &&
             bare !== "small testicles" &&
             bare !== "balls" &&
-            (soloSpreadActive || (bare !== "labia" && bare !== "spread pussy"))
+            (soloSpreadActive || Boolean(tpl.allow_speculum) || (bare !== "labia" && bare !== "spread pussy"))
           );
         })
         .join(", ");
@@ -4858,13 +4897,20 @@ export function generateScenePrompts(
     } else if (genderMode === "futa_with_balls") {
       actorTags = intactBeachFutaAftermath
         ? "1girl, solo, 1.6::futanari::, 1.45::futa with balls::"
-        : tpl.is_onsen_scene || tpl.is_car_solo || tpl.is_matsuri_solo || tpl.is_beach_solo
+        : tpl.is_onsen_scene ||
+            tpl.is_car_solo ||
+            tpl.is_matsuri_solo ||
+            tpl.is_beach_solo ||
+            tpl.is_hospital_solo
           ? "1girl, solo, 1.6::futanari::, 1.45::futa with balls::, 1.4::small penis::, 1.3::small testicles::, testicles"
           : "1girl, solo, 1.55::futanari::, 1.45::futa with balls::, 1.3::small testicles::, testicles";
       genderActionTags = splitTopLevelCommaSegments(rawFutaActionTags)
         .filter((tok) => {
           const bare = tok.replace(/^-?\d+(?:\.\d+)?::([\s\S]+?)::$/, "$1").trim().toLowerCase();
-          return Boolean(bare) && (soloSpreadActive || (bare !== "labia" && bare !== "spread pussy"));
+          return (
+            Boolean(bare) &&
+            (soloSpreadActive || Boolean(tpl.allow_speculum) || (bare !== "labia" && bare !== "spread pussy"))
+          );
         })
         .join(", ");
       genderProse = tpl.futa_prose;
@@ -5055,6 +5101,7 @@ export function generateScenePrompts(
                 tpl.is_car_scene ||
                 tpl.is_matsuri_scene ||
                 tpl.is_beach_scene ||
+                tpl.is_hospital_scene ||
                 useSfDedicatedLight ||
                 isKitchenOverrideLight
               ? tpl.light_tags
@@ -5071,7 +5118,8 @@ export function generateScenePrompts(
         tpl.is_onsen_scene ||
         tpl.is_car_scene ||
         tpl.is_matsuri_scene ||
-        tpl.is_beach_scene) &&
+        tpl.is_beach_scene ||
+        tpl.is_hospital_scene) &&
       genderMode === "femboy"
         ? rawSceneLightTags.replace(/\bher\b/gi, "his")
         : rawSceneLightTags;
@@ -5089,16 +5137,18 @@ export function generateScenePrompts(
           .trim()
       : tpl.env_tags;
     const preGarmentEnvTags =
-      (tpl.is_specimen_scene ||
-        tpl.is_bathroom_scene ||
-        tpl.is_aftersex_drip_scene ||
-        tpl.is_onsen_scene ||
-        tpl.is_car_scene ||
-        tpl.is_matsuri_scene ||
-        tpl.is_beach_scene) &&
-      genderMode === "femboy"
-        ? femboyPronounClean(rawEffectiveEnvTags)
-        : rawEffectiveEnvTags;
+      tpl.is_hospital_scene && genderMode === "femboy"
+        ? femboyHospitalClean(rawEffectiveEnvTags)
+        : (tpl.is_specimen_scene ||
+              tpl.is_bathroom_scene ||
+              tpl.is_aftersex_drip_scene ||
+              tpl.is_onsen_scene ||
+              tpl.is_car_scene ||
+              tpl.is_matsuri_scene ||
+              tpl.is_beach_scene) &&
+            genderMode === "femboy"
+          ? femboyPronounClean(rawEffectiveEnvTags)
+          : rawEffectiveEnvTags;
     const effectiveEnvTags =
       tpl.is_onsen_scene && !useSceneOutfit
         ? stripOnsenSceneGarmentRefs(preGarmentEnvTags)
@@ -5111,41 +5161,47 @@ export function generateScenePrompts(
       genderMode === "femboy" &&
       tpl.femboy_core_prop_tags
         ? tpl.femboy_core_prop_tags
-        : (tpl.is_aftersex_drip_scene ||
-              tpl.is_onsen_scene ||
-              tpl.is_car_scene ||
-              tpl.is_matsuri_scene ||
-              tpl.is_beach_scene) &&
-            genderMode === "femboy"
-          ? femboyPronounClean(
-              activeRawCoreProps
-                .replace(/\bwet bare breasts?\b/gi, "wet flat chest")
-                .replace(/\bbare breasts?\b/gi, "flat chest")
-                .replace(/\bcleavage\b/gi, "flat chest")
-            )
-          : activeRawCoreProps;
+        : tpl.is_hospital_scene && genderMode === "femboy"
+          ? femboyHospitalClean(activeRawCoreProps)
+          : (tpl.is_aftersex_drip_scene ||
+                tpl.is_onsen_scene ||
+                tpl.is_car_scene ||
+                tpl.is_matsuri_scene ||
+                tpl.is_beach_scene) &&
+              genderMode === "femboy"
+            ? femboyPronounClean(
+                activeRawCoreProps
+                  .replace(/\bwet bare breasts?\b/gi, "wet flat chest")
+                  .replace(/\bbare breasts?\b/gi, "flat chest")
+                  .replace(/\bcleavage\b/gi, "flat chest")
+              )
+            : activeRawCoreProps;
     const effectiveCorePropTags =
       tpl.is_onsen_scene && !useSceneOutfit
         ? stripOnsenSceneGarmentRefs(preGarmentCorePropTags)
         : preGarmentCorePropTags;
     const effectiveFramingTags =
-      (tpl.is_specimen_scene ||
-        tpl.is_bathroom_scene ||
-        tpl.is_aftersex_drip_scene ||
-        tpl.is_onsen_scene ||
-        tpl.is_car_scene ||
-        tpl.is_matsuri_scene ||
-        tpl.is_beach_scene) &&
-      genderMode === "femboy"
-        ? tpl.femboy_framing_tags ||
-          femboyPronounClean(
-            tpl.framing_tags
-              .replace(/(?:,\s*)?\d+(?:\.\d+)?::girl on top::/gi, "")
-              .replace(/\bgirl on top\b/gi, "straddling")
-          )
+      tpl.is_hospital_scene && genderMode === "femboy"
+        ? femboyHospitalClean(tpl.framing_tags)
             .replace(/,\s*,+/g, ", ")
             .replace(/^[ ,]+|[ ,]+$/g, "")
-        : tpl.framing_tags;
+        : (tpl.is_specimen_scene ||
+              tpl.is_bathroom_scene ||
+              tpl.is_aftersex_drip_scene ||
+              tpl.is_onsen_scene ||
+              tpl.is_car_scene ||
+              tpl.is_matsuri_scene ||
+              tpl.is_beach_scene) &&
+            genderMode === "femboy"
+          ? tpl.femboy_framing_tags ||
+            femboyPronounClean(
+              tpl.framing_tags
+                .replace(/(?:,\s*)?\d+(?:\.\d+)?::girl on top::/gi, "")
+                .replace(/\bgirl on top\b/gi, "straddling")
+            )
+              .replace(/,\s*,+/g, ", ")
+              .replace(/^[ ,]+|[ ,]+$/g, "")
+          : tpl.framing_tags;
 
     const envAndPropsUsed = transBg
       ? joinTags("2.0::transparent background::, has alpha, alpha transparency, no background", effectiveCorePropTags)
@@ -5153,9 +5209,10 @@ export function generateScenePrompts(
     const transNeg = transBg
       ? "background, simple background, white background, black background, gradient background, indoors, outdoors, scenery, furniture, bed, couch, sofa, pillow, window, curtains, wall, floor, drop shadow"
       : "";
-    const camUc = tpl.is_beach_scene
-      ? ""
-      : tpl.allow_smartphone_prop
+    const camUc =
+      tpl.is_beach_scene || tpl.is_hospital_scene
+        ? ""
+        : tpl.allow_smartphone_prop
         ? "mirror, mirror selfie, camera lens, taking picture, phone covering face"
         : tpl.allow_wall_mirror
         ? "mirror selfie, holding phone, smartphone, cellphone, mobile phone, camera lens, taking picture"
@@ -5170,7 +5227,9 @@ export function generateScenePrompts(
         : "fetus, baby, embryo, skeleton, bones, skull, ribcage, medical diagram, gore"
       : cfg.enable_uterus_xray
         ? ""
-        : "x-ray, cross-section, cutaway, uterus";
+        : tpl.hospital_light_mode === "radiology_lightbox_blue"
+          ? "internal x-ray, womb x-ray, cross-section, cutaway, uterus"
+          : "x-ray, cross-section, cutaway, uterus";
 
     // Build isolated SF tail negative WITHOUT left-column intactNeg / envExtraNeg / anatNeg / conflicting outfitExtraNeg!
     const sfStyleUnblock = new Set<string>([
@@ -5346,6 +5405,26 @@ export function generateScenePrompts(
         sfCanonStrip.add(u.toLowerCase());
       }
     }
+    if (useSceneOutfit && tpl.is_hospital_scene) {
+      for (const u of [
+        "skirt",
+        "dress",
+        "white dress",
+        "coat",
+        "blouse",
+        "shirt",
+        "collared shirt",
+        "jacket",
+        "socks",
+        "white socks",
+        "thighhighs",
+        "white thighhighs",
+        "gloves",
+        "white gloves",
+      ]) {
+        sfCanonStrip.add(u);
+      }
+    }
     const sfCanonNeg = (m.canon_neg || "")
       .split(",")
       .map((t) => t.trim())
@@ -5519,6 +5598,34 @@ export function generateScenePrompts(
       : "";
     const beachBarefootBan =
       tpl.is_beach_scene && useSceneOutfit && tpl.barefoot ? BEACH_BAREFOOT_UC : "";
+    const hospitalLightNeg =
+      tpl.is_hospital_scene && !transBg && !isExplicitDedicatedLight && hospitalLightSpec
+        ? hospitalLightSpec.neg
+        : "";
+    const hospitalVenueNeg =
+      tpl.is_hospital_scene && !transBg
+        ? joinTags(HOSPITAL_ANTI_BEDROOM_UC, HOSPITAL_CROWD_GUARD_UC)
+        : "";
+    const hospitalAntiMaskUc = tpl.is_hospital_scene ? HOSPITAL_ANTI_MASK_UC : "";
+    const hospitalAntiGoreEnabled = cfg.enable_hospital_anti_gore !== false;
+    const hospitalAntiGoreUc =
+      tpl.is_hospital_scene && hospitalAntiGoreEnabled ? HOSPITAL_ANTI_GORE_UC : "";
+    const hospitalUniformBan = tpl.is_hospital_scene
+      ? useSceneOutfit
+        ? joinTags(
+            tpl.hospital_role === "patient"
+              ? HOSPITAL_PATIENT_UNIFORM_BAN_UC
+              : HOSPITAL_CANON_UNIFORM_BAN_UC,
+            sfCanonNeg
+          )
+        : sfCanonNeg
+      : "";
+    const hospitalFootGuard =
+      tpl.is_hospital_scene && tpl.use_foot_anat_uc ? HOSPITAL_FOOT_ANAT_UC : "";
+    const hospitalSpeculumHardwareUc =
+      tpl.is_hospital_scene && tpl.allow_speculum && !soloInsectOtherActive
+        ? HOSPITAL_SPECULUM_HARDWARE_UC
+        : "";
     const onsenBarefootBan =
       tpl.is_onsen_scene && useSceneOutfit && (tpl.barefoot || tpl.is_foot_focus)
         ? ONSEN_BAREFOOT_BAN_UC
@@ -5553,7 +5660,8 @@ export function generateScenePrompts(
         tpl.is_onsen_scene ||
         tpl.is_car_scene ||
         tpl.is_matsuri_scene ||
-        tpl.is_beach_scene) &&
+        tpl.is_beach_scene ||
+        tpl.is_hospital_scene) &&
       tpl.canvas.includes("1216x832")
         ? KITCHEN_LANDSCAPE_ANTI_LETTERBOX_UC
         : "";
@@ -5850,6 +5958,40 @@ export function generateScenePrompts(
           negOn,
         })
       );
+    } else if (tpl.is_hospital_scene && !tpl.is_hospital_solo) {
+      results.push(
+        compileHospitalDuoScenePrompt({
+          tpl: {
+            ...tpl,
+            env_tags: effectiveEnvTags,
+            core_prop_tags: effectiveCorePropTags,
+            framing_tags: effectiveFramingTags,
+          },
+          cfg,
+          m,
+          headUsed,
+          charCoreUsed,
+          genderMode,
+          genderBadge,
+          useSceneOutfit,
+          outfitTagsFromLeft: useSceneOutfit ? "" : outfitTags,
+          transBg,
+          transNeg,
+          sfSceneLightTags,
+          isExplicitDedicatedLight,
+          hospitalAntiMaskUc,
+          hospitalAntiGoreUc,
+          hospitalAntiGoreEnabled,
+          hospitalVenueNeg,
+          hospitalUniformBan,
+          hospitalLightNeg,
+          hospitalFootGuard,
+          hospitalSpeculumHardwareUc,
+          landscapeGuard: sceneLandscapeGuard,
+          baseTailNeg,
+          negOn,
+        })
+      );
     } else {
       let soloCondomTags = "";
       let soloCondomBadge = "";
@@ -5866,7 +6008,8 @@ export function generateScenePrompts(
         tpl.is_onsen_scene ||
         tpl.is_car_scene ||
         tpl.is_matsuri_scene ||
-        tpl.is_beach_scene
+        tpl.is_beach_scene ||
+        tpl.is_hospital_scene
       ) {
         const effectiveSoloPrecoital = Boolean(tpl.is_precoital_invite && !soloSpreadCumActive);
         if (cfg.enable_condom && !soloInsectOtherActive) {
@@ -5877,6 +6020,11 @@ export function generateScenePrompts(
         }
         if (cfg.enable_uterus_xray && !tpl.builtin_xray) {
           soloXrayBadge = " · [🔬内部透视]";
+          const xrayGoreTail = tpl.is_hospital_scene && !hospitalAntiGoreEnabled ? "" : ", gore";
+          const xraySkelPart =
+            tpl.hospital_light_mode === "radiology_lightbox_blue"
+              ? "skull"
+              : "skeleton, bones, skull, ribcage";
           if (genderMode === "femboy") {
             soloXrayTags = effectiveSoloPrecoital
               ? "1.45::x-ray::, 1.4::cross-section::, 1.5::intestines::, anal canal"
@@ -5885,14 +6033,14 @@ export function generateScenePrompts(
               ? " accompanied by an anatomical x-ray cross-section of his internal canal."
               : " accompanied by an anatomical x-ray cross-section of his cum-filled intestines.";
             effectiveXrayNeg =
-              "fetus, baby, embryo, skeleton, bones, skull, ribcage, medical diagram, gore, uterus, cervix, womb";
+              `fetus, baby, embryo, ${xraySkelPart}, medical diagram${xrayGoreTail}, uterus, cervix, womb`;
           } else {
             soloXrayTags = effectiveSoloPrecoital
               ? "1.45::x-ray::, 1.4::cross-section::, 1.45::uterus::, cervix"
               : "1.45::x-ray::, 1.4::cross-section::, 1.45::uterus::, cervix, 1.45::cum in uterus::";
             soloXrayProse = " accompanied by a centered x-ray cross-section revealing her uterus.";
             effectiveXrayNeg =
-              "fetus, baby, embryo, skeleton, bones, skull, ribcage, medical diagram, gore";
+              `fetus, baby, embryo, ${xraySkelPart}, medical diagram${xrayGoreTail}`;
           }
         }
       }
@@ -5954,9 +6102,18 @@ export function generateScenePrompts(
                               "",
                               tpl.id
                             )
-                        : !tpl.no_face_pov && exprCtrl.active
-                          ? exprCtrl.pos_tags_str
-                          : "";
+                        : tpl.is_hospital_scene && tpl.hospital_expr_tags
+                          ? exprIf(
+                              cfg,
+                              genderMode === "femboy"
+                                ? femboyHospitalClean(tpl.hospital_expr_tags)
+                                : tpl.hospital_expr_tags,
+                              "",
+                              tpl.id
+                            )
+                          : !tpl.no_face_pov && exprCtrl.active
+                            ? exprCtrl.pos_tags_str
+                            : "";
 
       const carSoloChestGuard =
         (tpl.is_car_solo || tpl.is_matsuri_solo) && useSceneOutfit && tpl.chest_covered
@@ -5968,14 +6125,28 @@ export function generateScenePrompts(
             ? "nipples, areolae"
             : "nipples, areolae, bare breasts"
           : "";
+      const hospitalSoloChestGuard =
+        tpl.is_hospital_solo && useSceneOutfit && tpl.chest_covered && genderMode !== "femboy"
+          ? "nipples, areolae, bare breasts"
+          : "";
       const matsuriSoloUndergarmentBan =
         tpl.is_matsuri_solo && useSceneOutfit ? MATSURI_UNDERGARMENT_UC : "";
       const beachSoloAntiCumGuard =
         tpl.is_beach_solo && tpl.is_precoital_invite && !soloSpreadCumActive
           ? BEACH_PURE_SPREAD_ANTI_CUM_UC
           : "";
+      const hospitalSoloAntiCumGuard =
+        tpl.is_hospital_solo &&
+        (tpl.is_precoital_invite || soloSpreadPureActive) &&
+        !soloSpreadCumActive &&
+        !soloInsectOtherActive
+          ? HOSPITAL_PURE_SPREAD_ANTI_CUM_UC
+          : "";
       let fullNeg = joinTags(
         camUc,
+        hospitalAntiMaskUc,
+        hospitalAntiGoreUc,
+        hospitalVenueNeg,
         beachVenueNeg,
         poolLightNeg,
         aftersexDripLightNeg,
@@ -5983,6 +6154,8 @@ export function generateScenePrompts(
         carLightNeg,
         matsuriLightNeg,
         beachLightNeg,
+        hospitalLightNeg,
+        effectiveXrayNeg,
         poolSwimExtraNeg,
         specimenOutfitGuard,
         aftersexDripDressedGuard,
@@ -5994,22 +6167,37 @@ export function generateScenePrompts(
         beachBarefootBan,
         carSoloChestGuard,
         beachSoloChestGuard,
+        hospitalSoloChestGuard,
         matsuriSoloUndergarmentBan,
         beachUniformBan,
+        hospitalUniformBan,
+        hospitalSpeculumHardwareUc,
+        hospitalFootGuard,
         tpl.is_car_solo ? CAR_SOLO_PARTNER_BAN_UC : "",
         tpl.is_matsuri_solo ? MATSURI_SOLO_PARTNER_BAN_UC : "",
         tpl.is_beach_solo ? BEACH_SOLO_PARTNER_BAN_UC : "",
+        tpl.is_hospital_solo
+          ? tpl.allow_speculum && !soloInsectOtherActive
+            ? HOSPITAL_SOLO_PARTNER_BAN_UC.split(",")
+                .map((s) => s.trim())
+                .filter((s) => Boolean(s) && s.toLowerCase() !== "insertion")
+                .join(", ")
+            : HOSPITAL_SOLO_PARTNER_BAN_UC
+          : "",
         soloSpreadActive
-          ? tpl.is_beach_solo
-            ? BEACH_SOLO_SPREAD_EXTRA_UC
-            : tpl.is_matsuri_solo
-              ? MATSURI_SOLO_SPREAD_EXTRA_UC
-              : tpl.is_car_solo
-                ? CAR_SOLO_SPREAD_EXTRA_UC
-                : ONSEN_SOLO_SPREAD_EXTRA_UC
+          ? tpl.is_hospital_solo
+            ? HOSPITAL_SOLO_SPREAD_EXTRA_UC
+            : tpl.is_beach_solo
+              ? BEACH_SOLO_SPREAD_EXTRA_UC
+              : tpl.is_matsuri_solo
+                ? MATSURI_SOLO_SPREAD_EXTRA_UC
+                : tpl.is_car_solo
+                  ? CAR_SOLO_SPREAD_EXTRA_UC
+                  : ONSEN_SOLO_SPREAD_EXTRA_UC
           : "",
         beachSoloAntiCumGuard,
-        soloSpreadPureActive && !tpl.is_beach_solo
+        hospitalSoloAntiCumGuard,
+        soloSpreadPureActive && !tpl.is_beach_solo && !tpl.is_hospital_solo
           ? tpl.is_matsuri_solo
             ? MATSURI_PURE_SPREAD_ANTI_CUM_UC
             : CAR_SOLO_PURE_SPREAD_ANTI_CUM_UC
@@ -6028,14 +6216,20 @@ export function generateScenePrompts(
         tpl.allow_speculum || (soloSpreadActive && genderMode === "femboy")
           ? "censor, mosaic censoring, bar censor"
           : "gaping, censor, mosaic censoring, bar censor",
-        effectiveXrayNeg,
         baseTailNeg
       );
       if (tpl.allow_speculum || (soloSpreadActive && genderMode === "femboy")) {
+        const allowSpeculumActive = Boolean(tpl.allow_speculum) && !soloInsectOtherActive;
         fullNeg = fullNeg
           .split(",")
           .map((s) => s.trim())
-          .filter((s) => Boolean(s) && s.toLowerCase() !== "gaping")
+          .filter((s) => {
+            const low = s.toLowerCase();
+            if (!low) return false;
+            if (low === "gaping") return false;
+            if (allowSpeculumActive && low === "speculum") return false;
+            return true;
+          })
           .join(", ");
       }
       if (
@@ -6047,19 +6241,11 @@ export function generateScenePrompts(
         tpl.is_onsen_scene ||
         tpl.is_car_scene ||
         tpl.is_matsuri_scene ||
-        tpl.is_beach_scene
+        tpl.is_beach_scene ||
+        tpl.is_hospital_scene
       ) {
-        const soloNegCap = tpl.is_beach_scene ? 400 : 435;
-        const dedupSoloNeg = deduplicateCommaTags(fullNeg);
-        if (encodeT5Len(dedupSoloNeg) > soloNegCap) {
-          const parts = dedupSoloNeg.split(",").map((s) => s.trim()).filter(Boolean);
-          while (parts.length > 20 && encodeT5Len(parts.join(", ")) > soloNegCap) {
-            parts.pop();
-          }
-          fullNeg = parts.join(", ");
-        } else {
-          fullNeg = dedupSoloNeg;
-        }
+        const soloNegCap = tpl.is_beach_scene || tpl.is_hospital_scene ? 400 : 435;
+        fullNeg = fitInsectNeg(fullNeg, soloNegCap);
       }
 
       let effectiveFramingOut = effectiveFramingTags;
@@ -6101,6 +6287,28 @@ export function generateScenePrompts(
         if (sceneId === "CV01" || sceneId === "CV07") {
           specialStrip.add("object insertion");
         }
+        if (tpl.is_hospital_scene && tpl.allow_speculum) {
+          for (const st of [
+            "speculum",
+            "object insertion",
+            "smooth transparent plastic speculum",
+            "inserted flush inside pussy",
+            "inserted flush inside anus",
+            "hinged squeeze-lever handle",
+            "thumbscrew angled to side",
+            "spread pussy",
+            "spread anus",
+            "cervix",
+          ]) {
+            specialStrip.add(st);
+          }
+          envAndPropsOut = splitTopLevelCommaSegments(envAndPropsOut)
+            .filter((seg) => !/\bspeculum\b|\bcervix\b|\bthumbscrew\b|\bsqueeze-lever\b/i.test(seg))
+            .join(", ");
+          genderActionOut = splitTopLevelCommaSegments(genderActionOut)
+            .filter((seg) => !/\bspeculum\b|\bcervix\b/i.test(seg))
+            .join(", ");
+        }
         if (!tpl.no_face_pov) {
           for (const na of exprCtrl.neg_add) {
             specialStrip.add(na.toLowerCase());
@@ -6118,6 +6326,12 @@ export function generateScenePrompts(
         const isRearOrProneOther = SOLO_INSECT_REAR_PRONE_RE.test(
           joinTags(effectiveFramingOut, genderActionOut, tpl.female_tags)
         );
+        if (isRearOrProneOther && /\bpov\b/i.test(effectiveFramingOut)) {
+          effectiveFramingOut = stripSoloInsectConflictingTags(
+            effectiveFramingOut,
+            new Set(["pov"])
+          );
+        }
         soloInsectPrefix = joinTags(
           SOLO_INSECT_CORE_CREATURE_TAGS,
           buildSoloInsectClingTags(isRearOrProneOther, genderMode)
@@ -6126,7 +6340,18 @@ export function generateScenePrompts(
         const extraUnblockUc: string[] = [];
         if (sceneId === "BCH18" || sceneId === "BCH19") extraUnblockUc.push("bikini aside");
         if (sceneId === "AFD14") extraUnblockUc.push("skirt lift");
-        const soloInsectBaseUcForGender = buildSoloInsectBaseUcForGender(genderMode);
+        const soloInsectBaseUcRaw = buildSoloInsectBaseUcForGender(genderMode);
+        const soloInsectBaseUcForGender =
+          tpl.is_hospital_scene && !hospitalAntiGoreEnabled
+            ? soloInsectBaseUcRaw
+                .split(",")
+                .map((s) => s.trim())
+                .filter((s) => {
+                  const low = s.toLowerCase();
+                  return Boolean(low) && low !== "gore" && low !== "blood";
+                })
+                .join(", ")
+            : soloInsectBaseUcRaw;
         const cleanedOtherNeg = stripSoloInsectSceneUc(fullNeg, [
           ...extraUnblockUc,
           ...(genderMode === "femboy"
@@ -6143,7 +6368,7 @@ export function generateScenePrompts(
             !tpl.no_face_pov ? exprCtrl.neg_add.join(", ") : "",
             cleanedOtherNeg
           ),
-          420
+          tpl.is_hospital_scene ? 400 : 420
         );
       }
 
@@ -6170,8 +6395,10 @@ export function generateScenePrompts(
               ? `${baseSoloProse.replace(/\b(as|where) (?:she|he)\b/i, `$1 ${m.name}`)}${sfLightProseTail}${transBg ? " Isolated on a transparent background." : ""}`
               : `${m.name} ${baseSoloProse}${sfLightProseTail}${transBg ? " Isolated on a transparent background." : ""}`
           : "";
-      const camBadge = tpl.is_beach_scene
-        ? "🏖️海滩野餐单人"
+      const camBadge = tpl.is_hospital_scene
+        ? "🏥医院暗影单人"
+        : tpl.is_beach_scene
+          ? "🏖️海滩野餐单人"
         : tpl.is_matsuri_scene
           ? "🎆夏日祭单人"
         : tpl.is_car_scene
@@ -6415,6 +6642,8 @@ export function generateScenePrompts(
     isOtherActionScene && Boolean(OTHER_ACTION_TEMPLATES[sceneId].is_matsuri_scene);
   const isBeachActionScene =
     isOtherActionScene && Boolean(OTHER_ACTION_TEMPLATES[sceneId].is_beach_scene);
+  const isHospitalActionScene =
+    isOtherActionScene && Boolean(OTHER_ACTION_TEMPLATES[sceneId].is_hospital_scene);
   const suppressPovFacePost =
     (isPosPovLocked &&
       (ALL_POSITIONS_TEMPLATES[sceneId].pov_visibility === "rear_no_face" ||
@@ -6477,6 +6706,7 @@ export function generateScenePrompts(
     !isAftersexDripActionScene &&
     !isOnsenActionScene &&
     !isBeachActionScene &&
+    !isHospitalActionScene &&
     (activeGenderMode !== "femboy" || isCreatureSceneId || isAnalPosScene)
   ) {
     const xraySpec = resolveUterusXraySpec(sceneId, cfg, isPov);
@@ -6617,6 +6847,7 @@ export function generateScenePrompts(
           !isCarActionScene &&
           !isMatsuriActionScene &&
           !isBeachActionScene &&
+          !isHospitalActionScene &&
           OTHER_ACTION_TEMPLATES[sceneId].lighting_mode !== "sunlit_indoor") ||
         (isOtherActionScene &&
           !isExplicitDedicatedSceneLightingCode(activeLight.code) &&
@@ -6624,6 +6855,9 @@ export function generateScenePrompts(
             Boolean(OTHER_ACTION_TEMPLATES[sceneId].is_nocturnal_fridge) ||
             Boolean(OTHER_ACTION_TEMPLATES[sceneId].is_bathroom_scene) ||
             Boolean(OTHER_ACTION_TEMPLATES[sceneId].is_matsuri_scene) ||
+            (Boolean(OTHER_ACTION_TEMPLATES[sceneId].hospital_light_mode) &&
+              OTHER_ACTION_TEMPLATES[sceneId].hospital_light_mode !== "ward_curtain_daylight" &&
+              OTHER_ACTION_TEMPLATES[sceneId].hospital_light_mode !== "morning_rounds_sunlit") ||
             (Boolean(OTHER_ACTION_TEMPLATES[sceneId].beach_light_mode) &&
               (OTHER_ACTION_TEMPLATES[sceneId].beach_light_mode === "golden_sunset_shoreline" ||
                 OTHER_ACTION_TEMPLATES[sceneId].beach_light_mode === "moonlit_bonfire_cove")) ||
@@ -6705,7 +6939,7 @@ export function generateScenePrompts(
         }
         nextPrompt = `${posPart}${negSuffix}`;
       }
-      if (isNonDaylightScene && (!is25dCel || isBeachActionScene || nextPrompt.startsWith("[Base Prompt]"))) {
+      if (isNonDaylightScene && (!is25dCel || isBeachActionScene || isHospitalActionScene || nextPrompt.startsWith("[Base Prompt]"))) {
         // Strip outdoor sun/daylight tags injected by non-2.5D lighting presets (Contre-Jour / Front-Lit / Window Sidelight) on enclosed/night/flash scenes
         const stripSunSet = new Set([
           "sunlight",
@@ -6770,7 +7004,8 @@ export function generateScenePrompts(
           isOnsenDuoScene ||
           isCarActionScene ||
           isMatsuriActionScene ||
-          isBeachActionScene) &&
+          isBeachActionScene ||
+          isHospitalActionScene) &&
           !isExplicitDedicatedSceneLightingCode(activeLight.code)) ||
         (isLockedDarkEnv &&
           (activeLight.code === "window_golden_rim" || activeLight.code === "front_luminous_wet"));
@@ -6785,7 +7020,12 @@ export function generateScenePrompts(
           OTHER_ACTION_TEMPLATES[sceneId].matsuri_light_mode === "yatai_chochin_amber" ||
           OTHER_ACTION_TEMPLATES[sceneId].matsuri_light_mode === "shrine_torii_moonlight" ||
           OTHER_ACTION_TEMPLATES[sceneId].matsuri_light_mode === "sparkler_close_glow" ||
-          OTHER_ACTION_TEMPLATES[sceneId].beach_light_mode === "moonlit_bonfire_cove");
+          OTHER_ACTION_TEMPLATES[sceneId].beach_light_mode === "moonlit_bonfire_cove" ||
+          OTHER_ACTION_TEMPLATES[sceneId].hospital_light_mode === "night_shift_desk_amber" ||
+          OTHER_ACTION_TEMPLATES[sceneId].hospital_light_mode === "pharmacy_shelf_shadow" ||
+          OTHER_ACTION_TEMPLATES[sceneId].hospital_light_mode === "operating_lamp_sterile" ||
+          OTHER_ACTION_TEMPLATES[sceneId].hospital_light_mode === "ambulance_strobe_night" ||
+          OTHER_ACTION_TEMPLATES[sceneId].hospital_light_mode === "ultrasound_dark_glow");
       let resolvedCw = activeLight.inline_counterweight || "";
       if (isNonDaylightScene && resolvedCw) {
         resolvedCw = resolvedCw
@@ -6992,7 +7232,8 @@ export function generateScenePrompts(
       isOnsenActionScene ||
       isCarActionScene ||
       isMatsuriActionScene ||
-      isBeachActionScene;
+      isBeachActionScene ||
+      isHospitalActionScene;
     let candidate = isExemptLayout
       ? item.prompt
       : distributePromptToCharacterCaptions(item.prompt, cfg);
@@ -7026,7 +7267,8 @@ export function generateScenePrompts(
         isOnsenActionScene ||
         isCarActionScene ||
         isMatsuriActionScene ||
-        isBeachActionScene) &&
+        isBeachActionScene ||
+        isHospitalActionScene) &&
         candidate.startsWith("[Base Prompt]"))
         ? Math.min(maxPosBudget, 490)
         : isExemptLayout
@@ -10060,6 +10302,617 @@ function compileBeachDuoScenePrompt(opts: {
     exprUsed,
     femaleAction,
     femaleProseClean,
+    wrapTailNeg(m, normalNeg, negOn)
+  );
+  return {
+    subTitle: `【${tpl.id} · ${tpl.title} · ${catBadge}${lightBadge}${condomBadge}${xrayBadge}】`,
+    canvas: tpl.canvas,
+    prompt: pNormal,
+  };
+}
+
+function femboyHospitalClean(s: string): string {
+  return s
+    .replace(/inside 1\.65::uterus::/gi, "inside 1.65::intestines::")
+    .replace(/1\.55::cum in uterus::/gi, "1.55::cum in ass::")
+    .replace(/\binside uterus\b/gi, "inside intestines")
+    .replace(/\bcum in uterus\b/gi, "cum in ass")
+    .replace(/\bon bare breasts\b/gi, "on bare flat chest")
+    .replace(/\bon left breast\b/gi, "on flat left chest")
+    .replace(/\btransvaginal ultrasound probe\b/gi, "rectal ultrasound probe")
+    .replace(/\ba female doctor\b/gi, "a crossdressing boy doctor")
+    .replace(/\ba nurse\b/gi, "a crossdressing nurse boy")
+    .replace(/\ba blushing patient\b/gi, "a blushing crossdressing boy patient")
+    .replace(/\binserted flush inside pussy\b/gi, "inserted flush inside anus")
+    .replace(/\bagainst her bare left breast\b/gi, "against his flat left chest")
+    .replace(/\bpressing breasts inward around shaft\b/gi, "gripping shaft against flat chest")
+    .replace(/\bsqueezing her bare breasts snugly\b/gi, "pressing his flat chest snugly")
+    .replace(/\bbare cleavage\b/gi, "bare flat chest")
+    .replace(/\bcleavage\b/gi, "flat chest")
+    .replace(/\bwet bare breasts?\b/gi, "wet flat chest")
+    .replace(/\bbare breasts?\b/gi, "flat chest")
+    .replace(/\bon breasts\b/gi, "on flat chest")
+    .replace(/(\d+(?:\.\d+)?::)girl on top(::)/gi, "$1boy on top$2")
+    .replace(/\bgirl on top\b/gi, "boy on top")
+    .replace(/\b(behind|pressing|licking|into|holds|takes|gives|around|for) her\b/gi, "$1 him")
+    .replace(/\bShe\b/g, "He")
+    .replace(/\bshe\b/g, "he")
+    .replace(/\bhers\b/gi, "his")
+    .replace(/\bher\b/gi, "his");
+}
+
+function compileHospitalDuoScenePrompt(opts: {
+  tpl: (typeof OTHER_ACTION_TEMPLATES)[string];
+  cfg: CharacterConfig;
+  m: Record<string, string>;
+  headUsed: string;
+  charCoreUsed: string;
+  genderMode: CharacterGenderMode;
+  genderBadge: string;
+  useSceneOutfit: boolean;
+  outfitTagsFromLeft: string;
+  transBg: boolean;
+  transNeg: string;
+  sfSceneLightTags: string;
+  isExplicitDedicatedLight?: boolean;
+  hospitalAntiMaskUc: string;
+  hospitalAntiGoreUc: string;
+  hospitalAntiGoreEnabled: boolean;
+  hospitalVenueNeg: string;
+  hospitalUniformBan: string;
+  hospitalLightNeg: string;
+  hospitalFootGuard: string;
+  hospitalSpeculumHardwareUc: string;
+  landscapeGuard: string;
+  baseTailNeg: string;
+  negOn: boolean;
+}): ScenePromptItem {
+  const {
+    tpl,
+    cfg,
+    m,
+    headUsed,
+    charCoreUsed,
+    genderMode,
+    genderBadge,
+    useSceneOutfit,
+    outfitTagsFromLeft,
+    transBg,
+    transNeg,
+    sfSceneLightTags,
+    isExplicitDedicatedLight,
+    hospitalAntiMaskUc,
+    hospitalAntiGoreUc,
+    hospitalAntiGoreEnabled,
+    hospitalVenueNeg,
+    hospitalUniformBan,
+    hospitalLightNeg,
+    hospitalFootGuard,
+    hospitalSpeculumHardwareUc,
+    landscapeGuard,
+    baseTailNeg,
+    negOn,
+  } = opts;
+
+  const isPovDuo = tpl.hospital_camera_mode === "pov";
+  const isInstrumentDuo =
+    Boolean(tpl.is_instrument_only_duo) ||
+    Boolean(tpl.allow_speculum) ||
+    /\bobject insertion\b/i.test(tpl.female_tags);
+  const hasUltrasoundInternalScreen = Boolean(tpl.allow_ultrasound_internal_screen);
+  const isRadiologyLightbox = tpl.hospital_light_mode === "radiology_lightbox_blue";
+  const wantAuxXray =
+    Boolean(cfg.enable_uterus_xray) &&
+    !hasUltrasoundInternalScreen &&
+    !Boolean(tpl.is_instrument_only_duo);
+  const condomOn = Boolean(cfg.enable_condom) && !isInstrumentDuo;
+  const chestNeg =
+    tpl.chest_covered && useSceneOutfit && genderMode !== "femboy"
+      ? "nipples, areolae, bare breasts"
+      : "";
+  const isOralScene = /\bfellatio\b|\boral\b/i.test(
+    `${tpl.female_tags} ${tpl.hospital_expr_tags || ""}`
+  );
+  const xrayGoreTail = hospitalAntiGoreEnabled ? ", gore" : "";
+  const xraySkelPart = isRadiologyLightbox ? "skull" : "skeleton, bones, skull, ribcage";
+
+  const finalizeHospitalDuoNeg = (raw: string): string => {
+    const stripSet = new Set<string>();
+    if (tpl.allow_speculum) {
+      stripSet.add("gaping");
+      stripSet.add("speculum");
+    }
+    if (tpl.allow_69) {
+      stripSet.add("69");
+      stripSet.add("sixty-nine");
+      stripSet.add("upside-down");
+      stripSet.add("inverted");
+    }
+    const filtered =
+      stripSet.size > 0
+        ? raw
+            .split(",")
+            .map((s) => s.trim())
+            .filter((s) => Boolean(s) && !stripSet.has(s.toLowerCase()))
+            .join(", ")
+        : raw;
+    return fitInsectNeg(filtered, 400);
+  };
+
+  const envAndProps = transBg
+    ? joinTags(
+        "2.0::transparent background::, has alpha, alpha transparency, no background",
+        tpl.core_prop_tags || ""
+      )
+    : joinTags(tpl.env_tags, sfSceneLightTags, tpl.core_prop_tags || "");
+
+  let duoProse = genderMode === "femboy" ? femboyHospitalClean(tpl.femboy_prose) : tpl.female_prose;
+  if (!useSceneOutfit && tpl.prose_outfit_phrase) {
+    for (const cl of tpl.prose_outfit_phrase.split("|").filter(Boolean)) {
+      if (duoProse.includes(cl)) {
+        const charWear = cfg.enable_outfit
+          ? m.front_shirt_prose
+            ? m.front_shirt_prose.trim()
+            : ""
+          : "completely nude";
+        duoProse = charWear
+          ? duoProse.replace(cl, charWear)
+          : duoProse.replace(
+              new RegExp(`\\s*${cl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*`, "g"),
+              " "
+            );
+      }
+    }
+    duoProse = duoProse.replace(/\s{2,}/g, " ");
+  }
+
+  const ultrasoundLightProse =
+    hasUltrasoundInternalScreen && !transBg && !isExplicitDedicatedLight && tpl.hospital_light_mode
+      ? HOSPITAL_LIGHT_DEFAULTS[tpl.hospital_light_mode]?.prose || ""
+      : "";
+  const buildHospitalProse = (): string =>
+    cfg.enable_t5_prose
+      ? `${duoProse}${ultrasoundLightProse ? ` ${ultrasoundLightProse}` : ""}${transBg ? " Isolated on a transparent background." : ""}`
+      : "";
+  const appendHospitalProse = (tagsPart: string, prosePart: string): string => {
+    if (!prosePart) return tagsPart;
+    if (hasUltrasoundInternalScreen) return `${tagsPart}. ${prosePart}`;
+    return joinTags(tagsPart, prosePart);
+  };
+  const frontExtraNeg = hasUltrasoundInternalScreen ? tpl.extra_neg || "" : "";
+  const backExtraNeg = hasUltrasoundInternalScreen ? "" : tpl.extra_neg || "";
+
+  const lightBadge = transBg
+    ? " · [🏁透明底]"
+    : isExplicitDedicatedLight
+      ? ""
+      : ` · [${tpl.light_badge}]`;
+  const condomBadge = condomOn ? " · [🛡️安全套]" : "";
+  const xrayBadge = hasUltrasoundInternalScreen
+    ? " · [🔬内置透视]"
+    : wantAuxXray
+      ? " · [🔬内部透视]"
+      : "";
+  const catBadge = isPovDuo ? "🏥医院暗影POV" : "🏥医院暗影第三人称";
+
+  const duoAnatomyNeg = tpl.allow_speculum
+    ? "bald, shaved head, extra hands, 3 hands, extra fingers, bad hands, mutated hands, extra arms, extra legs, fused bodies, censor, mosaic censoring, bar censor"
+    : "bald, shaved head, extra hands, 3 hands, extra fingers, bad hands, mutated hands, extra arms, extra legs, fused bodies, gaping, censor, mosaic censoring, bar censor";
+
+  if (genderMode === "femboy") {
+    const femboyCharCore = splitTopLevelCommaSegments(charCoreUsed)
+      .map((tok) => {
+        const bare = stripWeightPrefix(tok);
+        if (bare === "short female") return "1.25::short male::";
+        if (
+          bare === "small breasts" ||
+          bare === "medium breasts" ||
+          bare === "large breasts" ||
+          bare === "huge breasts" ||
+          bare === "flat chest" ||
+          bare === "breasts" ||
+          bare === "female" ||
+          bare === "1girl"
+        ) {
+          return "";
+        }
+        return tok;
+      })
+      .filter(Boolean)
+      .join(", ");
+
+    const femboyWardrobe = useSceneOutfit
+      ? tpl.femboy_outfit || tpl.builtin_outfit
+      : outfitTagsFromLeft;
+    const femboyChestTags =
+      tpl.chest_covered && useSceneOutfit
+        ? "1.55::flat chest::, 1.4::flat male chest::, hairless torso"
+        : "1.55::flat chest::, 1.4::flat male chest::, tiny pink nipples, hairless torso";
+
+    const femboyPartner = femboyHospitalClean(tpl.hospital_partner_tags || "faceless male");
+
+    const condomBase = condomOn ? "1.4::condom::, 1.35::cum in condom::" : "";
+    const condomPartner = condomOn ? "1.35::condom on penis::" : "";
+    const xrayTags = wantAuxXray
+      ? "1.45::x-ray::, 1.4::cross-section::, 1.5::intestines::, 1.5::cum in ass::, internal cumshot"
+      : "";
+    const xrayNeg = hasUltrasoundInternalScreen
+      ? ""
+      : wantAuxXray
+        ? `fetus, baby, embryo, ${xraySkelPart}, medical diagram${xrayGoreTail}, uterus, cervix, womb`
+        : isRadiologyLightbox
+          ? "internal x-ray, womb x-ray, cross-section, cutaway, uterus"
+          : "x-ray, cross-section, cutaway, uterus";
+
+    const femboyGlobalNeg = finalizeHospitalDuoNeg(
+      joinTags(
+        "1girl, 2girls, female, girl, hetero, breasts, small breasts, medium breasts, large breasts, cleavage, pussy, vulva, labia, vaginal, uterus, cervix, futanari, twins, identical hair, 3boys, multiple boys, muscular male, bara, facial hair, huge penis, large penis",
+        hospitalAntiMaskUc,
+        frontExtraNeg,
+        hospitalAntiGoreUc,
+        hospitalUniformBan,
+        hospitalSpeculumHardwareUc,
+        hospitalFootGuard,
+        hospitalVenueNeg,
+        hospitalLightNeg,
+        xrayNeg,
+        duoAnatomyNeg,
+        backExtraNeg,
+        landscapeGuard,
+        transNeg,
+        baseTailNeg
+      )
+    );
+
+    const exprUsed = exprIf(cfg, femboyHospitalClean(tpl.hospital_expr_tags || ""), "", tpl.id);
+    const femboyProseClean = buildHospitalProse();
+
+    if (isPovDuo) {
+      const femboyPovTags = hasUltrasoundInternalScreen
+        ? joinTags(
+            headUsed,
+            "2boys, 1.55::yaoi::, 1.45::1boy::, 1.55::otoko no ko::, 1.45::crossdressing::",
+            "rating:explicit, nsfw, uncensored",
+            condomOn ? "1.4::condom::, 1.35::condom on penis::, 1.35::cum in condom::" : "",
+            xrayTags,
+            femboyCharCore,
+            femboyChestTags,
+            tpl.framing_tags,
+            envAndProps,
+            femboyWardrobe,
+            femboyPartner,
+            exprUsed,
+            tpl.femboy_tags
+          )
+        : joinTags(
+            headUsed,
+            "2boys, 1.55::yaoi::, 1.45::1boy::, 1.55::otoko no ko::, 1.45::crossdressing::",
+            "rating:explicit, nsfw, uncensored",
+            condomOn ? "1.4::condom::, 1.35::condom on penis::, 1.35::cum in condom::" : "",
+            xrayTags,
+            femboyCharCore,
+            femboyChestTags,
+            femboyWardrobe,
+            envAndProps,
+            tpl.framing_tags,
+            femboyPartner,
+            exprUsed,
+            tpl.femboy_tags
+          );
+      const pFemboyPov = joinTags(
+        appendHospitalProse(femboyPovTags, femboyProseClean),
+        wrapTailNeg(m, femboyGlobalNeg, negOn)
+      );
+      return {
+        subTitle: `【${tpl.id} · ${tpl.title} · ${catBadge}${lightBadge}${genderBadge}${condomBadge}${xrayBadge}】`,
+        canvas: tpl.canvas,
+        prompt: pFemboyPov,
+      };
+    }
+
+    const femboyBaseTags = hasUltrasoundInternalScreen
+      ? joinTags(
+          headUsed,
+          "2boys, 1.55::yaoi::",
+          "rating:explicit, nsfw, uncensored",
+          condomBase,
+          xrayTags,
+          tpl.framing_tags,
+          envAndProps,
+          tpl.femboy_tags
+        )
+      : joinTags(
+          headUsed,
+          "2boys, 1.55::yaoi::",
+          "rating:explicit, nsfw, uncensored",
+          condomBase,
+          xrayTags,
+          envAndProps,
+          tpl.framing_tags,
+          tpl.femboy_tags
+        );
+    const baseLine = joinTags(
+      appendHospitalProse(femboyBaseTags, femboyProseClean),
+      wrapTailNeg(m, femboyGlobalNeg, negOn)
+    );
+
+    const c1Role = isInstrumentDuo
+      ? ""
+      : tpl.allow_69
+        ? "mutual#sixty-nine"
+        : isOralScene
+          ? "source#fellatio"
+          : "target#anal";
+    const c2Role = isInstrumentDuo
+      ? ""
+      : tpl.allow_69
+        ? "mutual#sixty-nine"
+        : isOralScene
+          ? "target#fellatio"
+          : "source#anal";
+
+    const char1Line = joinTags(
+      "1.45::1boy::, 1.55::otoko no ko::, 1.45::crossdressing::",
+      femboyCharCore,
+      femboyChestTags,
+      femboyWardrobe,
+      exprUsed,
+      c1Role,
+      negOn ? "-2.5::breasts, pussy, female::" : ""
+    );
+
+    const char2Line = joinTags(
+      /\b1boy\b/i.test(femboyPartner)
+        ? femboyPartner
+        : /\bfaceless male\b/i.test(femboyPartner)
+          ? `1boy, ${femboyPartner}`
+          : `1boy, faceless male, ${femboyPartner}`,
+      isInstrumentDuo ? "" : "penis",
+      condomPartner,
+      c2Role,
+      negOn ? "-2.5::otoko no ko, crossdressing, feminine::" : ""
+    );
+
+    return {
+      subTitle: `【${tpl.id} · ${tpl.title} · ${catBadge}${lightBadge}${genderBadge}${condomBadge}${xrayBadge}】`,
+      canvas: tpl.canvas,
+      prompt: `[Base Prompt]\n${baseLine}\n\n[Character 1 (B3)]\n${char1Line}\n\n[Character 2 (D3)]\n${char2Line}`,
+    };
+  }
+
+  if (genderMode === "futa_no_balls" || genderMode === "futa_with_balls") {
+    const withBalls = genderMode === "futa_with_balls";
+    const futaMorph = withBalls
+      ? "1.6::futanari::, 1.45::futa with balls::, 1.45::small penis::, 1.4::erect penis::, 1.3::small testicles::, testicles"
+      : "1.6::futanari::, 1.5::futa without balls::, 1.45::small penis::, 1.4::erect penis::";
+
+    const futaAction = splitTopLevelCommaSegments(tpl.futa_tags)
+      .filter((tok) => {
+        const bare = stripWeightPrefix(tok);
+        return (
+          Boolean(bare) &&
+          bare !== "small penis" &&
+          bare !== "erect penis" &&
+          bare !== "small testicles" &&
+          bare !== "testicles" &&
+          bare !== "balls" &&
+          bare !== "labia" &&
+          (Boolean(tpl.allow_speculum) || Boolean(tpl.is_instrument_only_duo) || bare !== "spread pussy")
+        );
+      })
+      .join(", ");
+
+    const futaWardrobe = useSceneOutfit ? tpl.builtin_outfit : outfitTagsFromLeft;
+    const condomBase = condomOn ? "1.4::condom::, 1.35::cum in condom::" : "";
+    const condomPartner = condomOn ? "1.35::condom on penis::" : "";
+    const xrayTags = wantAuxXray
+      ? "1.45::x-ray::, 1.4::cross-section::, 1.45::uterus::, cervix, 1.45::cum in uterus::"
+      : "";
+    const xrayNeg = hasUltrasoundInternalScreen
+      ? ""
+      : wantAuxXray
+        ? `fetus, baby, embryo, ${xraySkelPart}, medical diagram${xrayGoreTail}`
+        : isRadiologyLightbox
+          ? "internal x-ray, womb x-ray, cross-section, cutaway, uterus"
+          : "x-ray, cross-section, cutaway, uterus";
+
+    const futaGlobalNeg = finalizeHospitalDuoNeg(
+      joinTags(
+        "2boys, yaoi, otoko no ko, crossdressing, male chest, pectorals, huge penis, large penis, oversized penis, hyper penis, monster penis, giant penis, 2girls",
+        withBalls ? "huge testicles, large testicles" : "testicles, balls, scrotum",
+        hospitalAntiMaskUc,
+        frontExtraNeg,
+        hospitalAntiGoreUc,
+        chestNeg,
+        hospitalUniformBan,
+        hospitalSpeculumHardwareUc,
+        hospitalFootGuard,
+        hospitalVenueNeg,
+        hospitalLightNeg,
+        xrayNeg,
+        duoAnatomyNeg,
+        backExtraNeg,
+        landscapeGuard,
+        transNeg,
+        baseTailNeg
+      )
+    );
+
+    const exprUsed = exprIf(cfg, tpl.hospital_expr_tags || "", "", tpl.id);
+    const futaProseClean = buildHospitalProse();
+    const futaPartner = tpl.hospital_partner_tags || "faceless male";
+
+    if (isPovDuo) {
+      const futaPovTags = hasUltrasoundInternalScreen
+        ? joinTags(
+            headUsed,
+            "1girl, 1boy, hetero, faceless male",
+            "rating:explicit, nsfw, uncensored",
+            condomOn ? "1.4::condom::, 1.35::condom on penis::, 1.35::cum in condom::" : "",
+            xrayTags,
+            charCoreUsed,
+            futaMorph,
+            tpl.framing_tags,
+            envAndProps,
+            futaWardrobe,
+            futaPartner,
+            exprUsed,
+            futaAction
+          )
+        : joinTags(
+            headUsed,
+            "1girl, 1boy, hetero, faceless male",
+            "rating:explicit, nsfw, uncensored",
+            condomOn ? "1.4::condom::, 1.35::condom on penis::, 1.35::cum in condom::" : "",
+            xrayTags,
+            charCoreUsed,
+            futaMorph,
+            futaWardrobe,
+            envAndProps,
+            tpl.framing_tags,
+            futaPartner,
+            exprUsed,
+            futaAction
+          );
+      const pFutaPov = joinTags(
+        appendHospitalProse(futaPovTags, futaProseClean),
+        wrapTailNeg(m, futaGlobalNeg, negOn)
+      );
+      return {
+        subTitle: `【${tpl.id} · ${tpl.title} · ${catBadge}${lightBadge}${genderBadge}${condomBadge}${xrayBadge}】`,
+        canvas: tpl.canvas,
+        prompt: pFutaPov,
+      };
+    }
+
+    const futaBaseTags = hasUltrasoundInternalScreen
+      ? joinTags(
+          headUsed,
+          "1girl, 1boy, hetero, 1.55::futanari::",
+          "rating:explicit, nsfw, uncensored",
+          condomBase,
+          xrayTags,
+          tpl.framing_tags,
+          envAndProps,
+          futaAction
+        )
+      : joinTags(
+          headUsed,
+          "1girl, 1boy, hetero, 1.55::futanari::",
+          "rating:explicit, nsfw, uncensored",
+          condomBase,
+          xrayTags,
+          envAndProps,
+          tpl.framing_tags,
+          futaAction
+        );
+    const baseLine = joinTags(
+      appendHospitalProse(futaBaseTags, futaProseClean),
+      wrapTailNeg(m, futaGlobalNeg, negOn)
+    );
+
+    const c1Role = isInstrumentDuo
+      ? ""
+      : tpl.allow_69
+        ? "mutual#sixty-nine"
+        : isOralScene
+          ? "source#fellatio"
+          : "target#vaginal";
+    const c2Role = isInstrumentDuo
+      ? ""
+      : tpl.allow_69
+        ? "mutual#sixty-nine"
+        : isOralScene
+          ? "target#fellatio"
+          : "source#vaginal";
+
+    const char1Line = joinTags("1girl", charCoreUsed, futaMorph, futaWardrobe, exprUsed, c1Role);
+    const char2Line = joinTags(
+      /\bfaceless male\b/i.test(futaPartner) ? "1boy" : "1boy, faceless male",
+      futaPartner,
+      isInstrumentDuo ? "" : "penis",
+      condomPartner,
+      c2Role,
+      negOn ? "-2.5::futanari, breasts, feminine::" : ""
+    );
+
+    return {
+      subTitle: `【${tpl.id} · ${tpl.title} · ${catBadge}${lightBadge}${genderBadge}${condomBadge}${xrayBadge}】`,
+      canvas: tpl.canvas,
+      prompt: `[Base Prompt]\n${baseLine}\n\n[Character 1 (B3)]\n${char1Line}\n\n[Character 2 (D3)]\n${char2Line}`,
+    };
+  }
+
+  const femaleWardrobe = useSceneOutfit ? tpl.builtin_outfit : outfitTagsFromLeft;
+  const condomTags = condomOn
+    ? "1.4::condom::, 1.35::condom on penis::, 1.35::cum in condom::"
+    : "";
+  const xrayTags = wantAuxXray
+    ? "1.45::x-ray::, 1.4::cross-section::, 1.45::uterus::, cervix, 1.45::cum in uterus::"
+    : "";
+  const xrayNeg = hasUltrasoundInternalScreen
+    ? ""
+    : wantAuxXray
+      ? `fetus, baby, embryo, ${xraySkelPart}, medical diagram${xrayGoreTail}`
+      : isRadiologyLightbox
+        ? "internal x-ray, womb x-ray, cross-section, cutaway, uterus"
+        : "x-ray, cross-section, cutaway, uterus";
+
+  const normalNeg = finalizeHospitalDuoNeg(
+    joinTags(
+      "2boys, yaoi, futanari, otoko no ko, multiple boys, 2girls",
+      hospitalAntiMaskUc,
+      frontExtraNeg,
+      hospitalAntiGoreUc,
+      chestNeg,
+      hospitalUniformBan,
+      hospitalSpeculumHardwareUc,
+      hospitalFootGuard,
+      hospitalVenueNeg,
+      hospitalLightNeg,
+      xrayNeg,
+      duoAnatomyNeg,
+      backExtraNeg,
+      landscapeGuard,
+      transNeg,
+      baseTailNeg
+    )
+  );
+
+  const exprUsed = exprIf(cfg, tpl.hospital_expr_tags || "", "", tpl.id);
+  const femaleProseClean = buildHospitalProse();
+
+  const normalPosTags = hasUltrasoundInternalScreen
+    ? joinTags(
+        headUsed,
+        "1girl, 1boy, hetero, faceless male",
+        "rating:explicit, nsfw, uncensored",
+        condomTags,
+        xrayTags,
+        charCoreUsed,
+        tpl.framing_tags,
+        envAndProps,
+        femaleWardrobe,
+        tpl.hospital_partner_tags || "",
+        exprUsed,
+        tpl.female_tags
+      )
+    : joinTags(
+        headUsed,
+        "1girl, 1boy, hetero, faceless male",
+        "rating:explicit, nsfw, uncensored",
+        condomTags,
+        xrayTags,
+        charCoreUsed,
+        femaleWardrobe,
+        envAndProps,
+        tpl.framing_tags,
+        tpl.hospital_partner_tags || "",
+        exprUsed,
+        tpl.female_tags
+      );
+  const pNormal = joinTags(
+    appendHospitalProse(normalPosTags, femaleProseClean),
     wrapTailNeg(m, normalNeg, negOn)
   );
   return {

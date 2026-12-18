@@ -26,6 +26,14 @@ import {
   EXPRESSION_PRESETS,
   FOOT_ANAT_UC,
   FREE_ACTION_STARTERS,
+  HOSPITAL_ANTI_GORE_UC,
+  HOSPITAL_ANTI_MASK_UC,
+  HOSPITAL_FOOT_ANAT_UC,
+  HOSPITAL_LIGHT_DEFAULTS,
+  HOSPITAL_PATIENT_UNIFORM_BAN_UC,
+  HOSPITAL_PURE_SPREAD_ANTI_CUM_UC,
+  HOSPITAL_SOLO_PARTNER_BAN_UC,
+  HOSPITAL_SPECULUM_HARDWARE_UC,
   HOUSEWORK_LIGHT_DEFAULTS,
   isSoloInsectEligibleScene,
   LIGHTING_PRESETS,
@@ -2572,8 +2580,8 @@ async function main(): Promise<void> {
 
   assert.equal(
     OTHER_ACTION_CHAPTERS.length,
-    348,
-    "Expected 348 Other Actions (30 SF + 60 KTD duo + 46 KT solo + 22 PLD duo + 11 PL solo + 7 CV + 8 BT + 15 HWD + 4 PS + 12 CP + 15 AFD + 55 ONS + 25 CAR + 15 MTS + 23 BCH)"
+    394,
+    "Expected 394 Other Actions (30 SF + 60 KTD duo + 46 KT solo + 22 PLD duo + 11 PL solo + 7 CV + 8 BT + 15 HWD + 4 PS + 12 CP + 15 AFD + 55 ONS + 25 CAR + 15 MTS + 23 BCH + 46 HSP)"
   );
   assert(
     OTHER_ACTION_CATEGORIES.includes("7. 裸围厨房") &&
@@ -7648,15 +7656,18 @@ async function main(): Promise<void> {
   const eligibleOtherSoloIds = Object.keys(OTHER_ACTION_TEMPLATES).filter((id) => isSoloInsectEligibleScene(id));
   const eligibleMaSoloIds = Object.keys(MULTI_ANGLE_TEMPLATES).filter((id) => isSoloInsectEligibleScene(id));
   const allEligibleSoloInsectIds = [...eligibleOtherSoloIds, ...eligibleMaSoloIds];
-  assert.equal(eligibleOtherSoloIds.length, 153, `Expected 153 eligible other solo scenes, got ${eligibleOtherSoloIds.length}`);
+  assert.equal(eligibleOtherSoloIds.length, 164, `Expected 164 eligible other solo scenes, got ${eligibleOtherSoloIds.length}`);
   assert.equal(eligibleMaSoloIds.length, 16, `Expected 16 eligible multi_angle solo scenes, got ${eligibleMaSoloIds.length}`);
-  assert.equal(allEligibleSoloInsectIds.length, 169, `Expected 169 total eligible solo insect scenes, got ${allEligibleSoloInsectIds.length}`);
+  assert.equal(allEligibleSoloInsectIds.length, 180, `Expected 180 total eligible solo insect scenes, got ${allEligibleSoloInsectIds.length}`);
   assert.equal(isSoloInsectEligibleScene("MA0"), false, "MA0 three-view turnaround must be excluded");
   for (let i = 1; i <= 8; i++) {
     assert.equal(isSoloInsectEligibleScene(`BT0${i}`), false, `BT0${i} bathroom toy scene must be excluded`);
   }
-  for (const duoExcl of ["KTD01", "PLD01", "CV04", "HWD01", "PS01", "CP01", "CAR01", "MTS01", "BCH01"]) {
+  for (const duoExcl of ["KTD01", "PLD01", "CV04", "HWD01", "PS01", "CP01", "CAR01", "MTS01", "BCH01", "HSP01", "HSP15", "HSP21", "HSP35", "HSP41", "HSP46"]) {
     assert.equal(isSoloInsectEligibleScene(duoExcl), false, `Duo/partner scene ${duoExcl} must be excluded`);
+  }
+  for (const hspSoloElig of ["HSP16", "HSP17", "HSP18", "HSP19", "HSP20", "HSP36", "HSP37", "HSP38", "HSP39", "HSP40", "HSP45"] as const) {
+    assert.equal(isSoloInsectEligibleScene(hspSoloElig), true, `Hospital solo scene ${hspSoloElig} must be solo-insect eligible`);
   }
 
   const noFacePovSoloSet = new Set(["SF15", "AFD14", "BCH19"]);
@@ -8093,8 +8104,586 @@ async function main(): Promise<void> {
     }
   }
 
+  // ============================================================================
+  // 17.17 Verify 40 Hospital Stealth Pack Scenes (HSP01..HSP40 · 26. 医院暗影 · Wave 1 + Wave 2)
+  // 30 Duo (9 POV Single-Box + 21 3rd-Person Multi-Box) + 10 Solo (8 3-Stage Spread + HSP19/HSP40 Aftermath)
+  // Roles: 24 Nurse + 9 Doctor + 7 Patient; 8 Scene-Bound Lighting Modes; Always-on ANTI_MASK + Adjustable ANTI_GORE
+  // ============================================================================
+  assert(
+    OTHER_ACTION_CATEGORIES.includes("26. 医院暗影"),
+    "OTHER_ACTION_CATEGORIES must include '26. 医院暗影'"
+  );
+  for (const [lKey, lEntry] of Object.entries(LIGHTING_PRESETS)) {
+    assert(
+      !/医院暗影专属/.test(lKey) && !/^hospital_/i.test(lEntry.code),
+      `Hospital lighting must stay 100% scene-bound and NOT appear in global LIGHTING_PRESETS: ${lKey}`
+    );
+  }
+  assert.equal(
+    Object.keys(HOSPITAL_LIGHT_DEFAULTS).length,
+    9,
+    "Expected 9 Hospital scene-bound lighting modes"
+  );
+  // Wave 3 r2 anti-cyan-wash & monitor-separation regression locks
+  assert(
+    !/\bcyan\b/i.test(HOSPITAL_LIGHT_DEFAULTS.ultrasound_dark_glow.pos) &&
+      !/\bultrasound monitor\b/i.test(HOSPITAL_LIGHT_DEFAULTS.ultrasound_dark_glow.pos) &&
+      !/\bon glossy gel\b/i.test(HOSPITAL_LIGHT_DEFAULTS.ultrasound_dark_glow.pos) &&
+      HOSPITAL_LIGHT_DEFAULTS.ultrasound_dark_glow.pos.includes("deep dim shadows") &&
+      HOSPITAL_LIGHT_DEFAULTS.ultrasound_dark_glow.neg.includes("cyan monochrome, blue skin, cyan skin"),
+    "ultrasound_dark_glow r2 lock: pos must omit cyan/ultrasound monitor/on glossy gel and keep deep dim shadows; neg must block cyan monochrome, blue skin, cyan skin"
+  );
+  assert(
+    OTHER_ACTION_TEMPLATES.HSP41.core_prop_tags?.includes("doctor pressing white 1.6::ultrasound probe:: onto belly") &&
+      OTHER_ACTION_TEMPLATES.HSP41.env_tags.includes("tilted 1.7::computer monitor:: on console arm, screen displaying monochrome") &&
+      !OTHER_ACTION_TEMPLATES.HSP41.env_tags.includes("glowing greyscale 1.6::ultrasound monitor::") &&
+      OTHER_ACTION_TEMPLATES.HSP41.extra_neg.includes("monitor on belly, second monitor") &&
+      OTHER_ACTION_TEMPLATES.HSP41.extra_neg.includes("pink x-ray, pink cross-section") &&
+      OTHER_ACTION_TEMPLATES.HSP44.core_prop_tags?.includes("doctor right hand holding 1.6::ultrasound probe::, flat against upper belly") &&
+      OTHER_ACTION_TEMPLATES.HSP44.extra_neg.includes("monitor on belly, second monitor") &&
+      OTHER_ACTION_TEMPLATES.HSP46.env_tags.includes("tilted 1.7::computer monitor:: on console arm, screen displaying monochrome") &&
+      !OTHER_ACTION_TEMPLATES.HSP46.env_tags.includes("glowing greyscale 1.6::ultrasound monitor::") &&
+      OTHER_ACTION_TEMPLATES.HSP46.extra_neg.includes("monitor on belly, monitor on crotch, second monitor") &&
+      OTHER_ACTION_TEMPLATES.HSP46.extra_neg.includes("pink x-ray, pink cross-section"),
+    "Wave 3 r4 lock: HSP41/HSP46 single monitor anchor + pink x-ray UC, HSP41/HSP44 doctor probe tags, and monitor-on-belly UC must stay intact"
+  );
+  assert.equal(
+    createDefaultCharacterConfig().enable_hospital_anti_gore,
+    true,
+    "enable_hospital_anti_gore must default to true"
+  );
+
+  const hspChapters = OTHER_ACTION_CHAPTERS.filter((c) => c.id.startsWith("HSP"));
+  assert.equal(hspChapters.length, 46, `Expected 46 Hospital scenes (HSP01..HSP46), got ${hspChapters.length}`);
+  const hspDuoChapters = hspChapters.filter((c) => !OTHER_ACTION_TEMPLATES[c.id]?.is_hospital_solo);
+  const hspSoloChapters = hspChapters.filter((c) => Boolean(OTHER_ACTION_TEMPLATES[c.id]?.is_hospital_solo));
+  const hspSpreadSoloChapters = hspSoloChapters.filter((c) =>
+    Boolean(OTHER_ACTION_TEMPLATES[c.id]?.solo_spread_spec)
+  );
+  assert.equal(hspDuoChapters.length, 35, "Expected 35 Hospital Duo scenes (HSP01..15 + HSP21..35 + HSP41..44, 46)");
+  assert.equal(hspSoloChapters.length, 11, "Expected 11 Hospital Solo scenes (HSP16..20 + HSP36..40 + HSP45)");
+  assert.equal(hspSpreadSoloChapters.length, 9, "Expected 9 Hospital 3-Stage Solo Spread scenes (HSP16..18, 20, 36..39, 45)");
+  const hspRoleCounts = { nurse: 0, doctor: 0, patient: 0 };
+  for (const ch of hspChapters) {
+    const r = OTHER_ACTION_TEMPLATES[ch.id]?.hospital_role;
+    if (r === "nurse" || r === "doctor" || r === "patient") hspRoleCounts[r]++;
+  }
+  assert.deepEqual(
+    hspRoleCounts,
+    { nurse: 25, doctor: 10, patient: 11 },
+    `Expected Hospital role counts {nurse:25, doctor:10, patient:11}, got ${JSON.stringify(hspRoleCounts)}`
+  );
+  const hspPovDuoSet = new Set(["HSP01", "HSP03", "HSP05", "HSP12", "HSP21", "HSP24", "HSP26", "HSP27", "HSP28", "HSP42", "HSP43", "HSP46"]);
+  const hspAntiGoreTokens = HOSPITAL_ANTI_GORE_UC.split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const hspAntiMaskTokens = HOSPITAL_ANTI_MASK_UC.split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+
+  let hspVerifiedCount = 0;
+  let maxHspSinglePosTokens = 0;
+  let maxHspMultiBoxPosTokens = 0;
+  let maxHspNegTokens = 0;
+  let hspM6TrimmedCount = 0;
+
+  for (const ch of hspChapters) {
+    const tpl = OTHER_ACTION_TEMPLATES[ch.id];
+    assert(tpl && tpl.is_hospital_scene, `${ch.id} must be flagged is_hospital_scene`);
+    assert.equal(tpl.category, "26. 医院暗影", `${ch.id} must belong to '26. 医院暗影'`);
+    const isSolo = Boolean(tpl.is_hospital_solo);
+    const isPovDuo = !isSolo && hspPovDuoSet.has(ch.id);
+    const spreadModes: Array<"off" | "pure" | "cum"> = tpl.solo_spread_spec
+      ? ["off", "pure", "cum"]
+      : ["off"];
+
+    for (const gm of ["normal", "femboy", "futa_no_balls", "futa_with_balls"] as const) {
+      for (const spMode of spreadModes) {
+        // (A) M6-Tune2 + Slim-Tender + small breasts + heavy UC + anti_gore=true (default)
+        const [m6Item] = generateScenePrompts(
+          ch.id,
+          {
+            ...createDefaultCharacterConfig(),
+            char_tag: javelinBuiltinSpec.char_tag,
+            eng_name: javelinBuiltinSpec.eng_name,
+            canon_neg_tags: m2RawPreset.canon_neg_tags as string,
+            style_preset: m6Tune2StyleKey,
+            lighting_preset: resolveLightingForStyle(m6Tune2StyleKey),
+            body_preset: slimTenderBodyKey,
+            bust_preset: smallBustKey,
+            gender_mode: gm,
+            solo_spread_mode: spMode,
+            enable_solo_spread: spMode !== "off",
+            enable_hospital_anti_gore: true,
+          },
+          "3rd"
+        );
+        hspVerifiedCount++;
+        const lbl = `HSP ${ch.id} [${gm}/${spMode}]`;
+        assert(!hasNestedWeightColon(m6Item.prompt), `${lbl} has nested/unbalanced ::`);
+
+        const expectMultiBox = !isSolo && !isPovDuo && gm !== "normal";
+        if (expectMultiBox) {
+          assert(
+            m6Item.prompt.includes("[Base Prompt]") &&
+              m6Item.prompt.includes("[Character 1 (B3)]") &&
+              m6Item.prompt.includes("[Character 2 (D3)]"),
+            `${lbl} 3rd-person non-normal duo must emit Multi-Box [B3]/[D3]`
+          );
+        } else {
+          assert(
+            !m6Item.prompt.startsWith("[Base Prompt]"),
+            `${lbl} (solo / POV duo / normal) must remain Single-Box`
+          );
+        }
+
+        const spM6 = splitPromptPosAndNeg(m6Item.prompt);
+        const colsM6 = checkPosNegExactCollision(spM6.posPrompt, spM6.negPrompt);
+        assert.equal(colsM6.length, 0, `${lbl} M6 pos/neg collision: ${colsM6.join(", ")}`);
+        assert(
+          spM6.posPrompt.includes(javelinBuiltinSpec.char_tag),
+          `${lbl} M6 dropped char_tag`
+        );
+
+        // Verify always-on ANTI_MASK + default ON ANTI_GORE + role-specific & Wave 2 guards in UC
+        const negTokensM6 = new Set(
+          spM6.negPrompt
+            .split(",")
+            .map((s) => s.trim().toLowerCase())
+            .filter(Boolean)
+        );
+        for (const mt of hspAntiMaskTokens) {
+          assert(negTokensM6.has(mt), `${lbl} missing always-on anti-mask UC token '${mt}'`);
+        }
+        for (const gt of hspAntiGoreTokens) {
+          assert(
+            negTokensM6.has(gt),
+            `${lbl} (anti_gore=true) missing anti-gore UC token '${gt}'`
+          );
+        }
+        if (tpl.hospital_role === "patient") {
+          assert(
+            negTokensM6.has("nurse cap"),
+            `${lbl} patient scene must inject HOSPITAL_PATIENT_UNIFORM_BAN_UC (nurse cap)`
+          );
+        }
+        if (!tpl.chest_covered && gm !== "femboy") {
+          assert(
+            !negTokensM6.has("nipples") && !negTokensM6.has("bare breasts"),
+            `${lbl} chest_covered=false must NOT block nipples/bare breasts in UC`
+          );
+        }
+        if (tpl.allow_speculum) {
+          assert(
+            !negTokensM6.has("gaping") &&
+              !negTokensM6.has("speculum") &&
+              spM6.negPrompt.includes(HOSPITAL_SPECULUM_HARDWARE_UC),
+            `${lbl} allow_speculum must strip gaping/speculum and include HOSPITAL_SPECULUM_HARDWARE_UC`
+          );
+          if (gm === "femboy") {
+            assert(
+              spM6.posPrompt.includes("inserted flush inside anus") &&
+                !spM6.posPrompt.includes("inserted flush inside pussy"),
+              `${lbl} femboy speculum must rewrite inserted flush inside pussy -> anus`
+            );
+          }
+        }
+        if (tpl.allow_69) {
+          assert(
+            !negTokensM6.has("69") &&
+              !negTokensM6.has("sixty-nine") &&
+              !negTokensM6.has("upside-down") &&
+              !negTokensM6.has("inverted"),
+            `${lbl} allow_69 must strip 69/sixty-nine/upside-down/inverted from UC`
+          );
+          if (expectMultiBox) {
+            assert(
+              spM6.posPrompt.includes("mutual#sixty-nine"),
+              `${lbl} Multi-Box allow_69 must emit mutual#sixty-nine`
+            );
+          }
+        }
+        if (tpl.use_foot_anat_uc) {
+          assert(
+            spM6.negPrompt.includes(HOSPITAL_FOOT_ANAT_UC) && !negTokensM6.has("thighhighs"),
+            `${lbl} use_foot_anat_uc must include HOSPITAL_FOOT_ANAT_UC without banning thighhighs`
+          );
+        }
+        if (tpl.hospital_light_mode === "radiology_lightbox_blue") {
+          assert(
+            !negTokensM6.has("x-ray") && negTokensM6.has("internal x-ray"),
+            `${lbl} radiology_lightbox_blue (X-ray OFF) must NOT put bare 'x-ray' in UC`
+          );
+        }
+        if (tpl.allow_ultrasound_internal_screen) {
+          assert(
+            !negTokensM6.has("x-ray") &&
+              !negTokensM6.has("cross-section") &&
+              !negTokensM6.has("cutaway") &&
+              (gm === "femboy" || !negTokensM6.has("uterus")),
+            `${lbl} allow_ultrasound_internal_screen must omit x-ray/cross-section/cutaway/(uterus) from default xrayNeg`
+          );
+          assert(
+            spM6.posPrompt.includes(". ") &&
+              spM6.posPrompt.includes("lit only by the cool pale glow of the live greyscale ultrasound monitor"),
+            `${lbl} r4 must append period-separated ultrasound_dark_glow.prose`
+          );
+          const idxPink = spM6.negPrompt.indexOf("pink x-ray");
+          const idxHomeBed = spM6.negPrompt.indexOf("home bedroom");
+          assert(
+            idxPink >= 0 && idxHomeBed > idxPink,
+            `${lbl} r4 must front-load extra_neg (pink x-ray=${idxPink}) ahead of venue UC (home bedroom=${idxHomeBed})`
+          );
+          if (!expectMultiBox) {
+            const idxFrame = spM6.posPrompt.indexOf(tpl.framing_tags.split(",")[0].trim());
+            const idxMon = spM6.posPrompt.indexOf("tilted 1.7::computer monitor::");
+            const idxGown = spM6.posPrompt.indexOf("pale-blue 1.6::hospital gown::");
+            assert(
+              idxFrame >= 0 && idxMon > idxFrame && idxGown > idxMon,
+              `${lbl} r4 Single-Box slot order must be framing(${idxFrame}) < monitor(${idxMon}) < gown(${idxGown})`
+            );
+          }
+          if (gm === "femboy") {
+            assert(
+              spM6.posPrompt.includes("inside 1.65::intestines::") &&
+                spM6.posPrompt.includes("1.55::cum in ass::") &&
+                !/\buterus\b/i.test(spM6.posPrompt),
+              `${lbl} femboy allow_ultrasound_internal_screen must rewrite uterus -> intestines & cum in uterus -> cum in ass`
+            );
+          }
+        }
+        if (ch.id === "HSP42" && gm === "femboy") {
+          assert(
+            spM6.posPrompt.includes("on bare flat chest") &&
+              spM6.posPrompt.includes("on flat left chest") &&
+              !/\bbare breasts\b/i.test(spM6.posPrompt),
+            `${lbl} femboy HSP42 must rewrite on bare breasts/on left breast -> flat chest`
+          );
+        }
+        if (ch.id === "HSP43" && gm === "femboy") {
+          assert(
+            spM6.posPrompt.includes("rectal ultrasound probe") &&
+              !/\btransvaginal\b/i.test(spM6.posPrompt),
+            `${lbl} femboy HSP43 must rewrite transvaginal ultrasound probe -> rectal ultrasound probe`
+          );
+        }
+        if (isSolo) {
+          if (tpl.allow_speculum) {
+            assert(
+              !negTokensM6.has("insertion") && negTokensM6.has("2boys"),
+              `${lbl} allow_speculum solo must omit 'insertion' from HOSPITAL_SOLO_PARTNER_BAN_UC`
+            );
+          } else {
+            assert(
+              spM6.negPrompt.includes(HOSPITAL_SOLO_PARTNER_BAN_UC),
+              `${lbl} missing HOSPITAL_SOLO_PARTNER_BAN_UC`
+            );
+          }
+          if ((tpl.is_precoital_invite || spMode === "pure") && spMode !== "cum") {
+            assert(
+              spM6.negPrompt.includes(HOSPITAL_PURE_SPREAD_ANTI_CUM_UC),
+              `${lbl} pure/default precoital solo missing HOSPITAL_PURE_SPREAD_ANTI_CUM_UC`
+            );
+          }
+        }
+
+        // Check 0 unweighted >=8w tags (slice off trailing prose sentence before splitting tags)
+        const basePosCheck = expectMultiBox
+          ? spM6.posPrompt.split("\n\n[Character 1")[0].replace(/^\[Base Prompt\]\n/, "")
+          : spM6.posPrompt;
+        const expectedProseHead = (gm === "femboy" ? tpl.femboy_prose : tpl.female_prose)
+          .split(",")[0]
+          .slice(0, 28)
+          .trim();
+        const proseStartPos = expectedProseHead ? basePosCheck.indexOf(expectedProseHead) : -1;
+        const tagOnlyStr = proseStartPos > 0 ? basePosCheck.slice(0, proseStartPos) : basePosCheck;
+        const hspTagSegs = splitTopComma(tagOnlyStr);
+        for (const seg of hspTagSegs) {
+          const trimmed = seg.trim();
+          if (!trimmed || /[.!?]$/.test(trimmed) || trimmed.includes("::")) continue;
+          const wc = trimmed.split(/\s+/).filter(Boolean).length;
+          assert(wc <= 7, `${lbl} emitted unweighted >=8w tag (${wc}w): "${trimmed}"`);
+        }
+
+        const tokM6 = countSeparatedT5Tokens({
+          posPrompt: spM6.posPrompt,
+          sceneNegPrompt: spM6.negPrompt,
+          ucPresetMode: "heavy",
+          appendQuality: true,
+        });
+        if (expectMultiBox) {
+          maxHspMultiBoxPosTokens = Math.max(maxHspMultiBoxPosTokens, tokM6.posTokens);
+          if (tokM6.posTokens > 490) hspM6TrimmedCount++;
+          assert(
+            tokM6.posTokens <= 490,
+            `${lbl} M6 Multi-Box exceeded 490 ceiling: ${tokM6.posTokens}`
+          );
+        } else {
+          maxHspSinglePosTokens = Math.max(maxHspSinglePosTokens, tokM6.posTokens);
+          if (tokM6.posTokens > 500) hspM6TrimmedCount++;
+          assert(
+            tokM6.posTokens <= 500,
+            `${lbl} M6 Single-Box exceeded 500 ceiling: ${tokM6.posTokens}`
+          );
+        }
+        maxHspNegTokens = Math.max(maxHspNegTokens, tokM6.negTokens);
+        assert(
+          tokM6.negTokens <= 512,
+          `${lbl} M6 neg exceeded 512 ceiling: ${tokM6.negTokens}`
+        );
+
+        // (B) M2 3-Vibe (400 cap) + 5w char_tag + Slim-Tender + heavy UC + anti_gore=false (verifies adjustable OFF + 0 protected tag drop + radiology X-ray ON skeleton unblock)
+        const [m2OffItem] = generateScenePrompts(
+          ch.id,
+          {
+            ...createDefaultCharacterConfig(),
+            char_tag: longSkinCharTag,
+            eng_name: "Javelin",
+            extra_char_tags: longOcExtraTags,
+            canon_neg_tags: m2RawPreset.canon_neg_tags as string,
+            style_preset: m2VibeStyleKey,
+            lighting_preset: resolveLightingForStyle(m2VibeStyleKey),
+            body_preset: slimTenderBodyKey,
+            bust_preset: smallBustKey,
+            gender_mode: gm,
+            solo_spread_mode: spMode,
+            enable_solo_spread: spMode !== "off",
+            enable_hospital_anti_gore: false,
+            enable_uterus_xray: ch.id === "HSP01" || ch.id === "HSP16" || ch.id === "HSP32" || ch.id === "HSP37",
+            pos_token_limit: 400,
+          },
+          "3rd"
+        );
+        hspVerifiedCount++;
+        const spM2Off = splitPromptPosAndNeg(m2OffItem.prompt);
+        const colsM2Off = checkPosNegExactCollision(spM2Off.posPrompt, spM2Off.negPrompt);
+        assert.equal(colsM2Off.length, 0, `${lbl} M2 anti_gore=false collision: ${colsM2Off.join(", ")}`);
+        assert(
+          spM2Off.posPrompt.includes(longSkinCharTag) &&
+            spM2Off.posPrompt.includes("hair ornament with small blue bow"),
+          `${lbl} M2 400-cap dropped protected char_tag or extra_char_tags`
+        );
+        const negTokensOff = new Set(
+          spM2Off.negPrompt
+            .split(",")
+            .map((s) => s.trim().toLowerCase())
+            .filter(Boolean)
+        );
+        for (const mt of hspAntiMaskTokens) {
+          assert(
+            negTokensOff.has(mt),
+            `${lbl} (anti_gore=false) MUST STILL retain always-on anti-mask UC token '${mt}'`
+          );
+        }
+        for (const gt of hspAntiGoreTokens) {
+          assert(
+            !negTokensOff.has(gt),
+            `${lbl} (anti_gore=false) leaked anti-gore UC token '${gt}'`
+          );
+        }
+        if (ch.id === "HSP32" || ch.id === "HSP37") {
+          assert(
+            !negTokensOff.has("skeleton") && !negTokensOff.has("bones") && !negTokensOff.has("ribcage"),
+            `${lbl} radiology_lightbox_blue with X-ray ON must omit skeleton/bones/ribcage from UC`
+          );
+        }
+        const tokM2Off = countSeparatedT5Tokens({
+          posPrompt: spM2Off.posPrompt,
+          sceneNegPrompt: spM2Off.negPrompt,
+          ucPresetMode: "heavy",
+          appendQuality: true,
+        });
+        maxHspNegTokens = Math.max(maxHspNegTokens, tokM2Off.negTokens);
+        assert(
+          tokM2Off.posTokens <= 402 && tokM2Off.negTokens <= 512,
+          `${lbl} M2 3-Vibe exceeded cap: pos=${tokM2Off.posTokens}/400, neg=${tokM2Off.negTokens}/512`
+        );
+      }
+    }
+
+    // (C) Verify no-backlight stripping under InkV2 on all 5 backlit=false modes
+    if (
+      tpl.hospital_light_mode === "night_shift_desk_amber" ||
+      tpl.hospital_light_mode === "pharmacy_shelf_shadow" ||
+      tpl.hospital_light_mode === "operating_lamp_sterile" ||
+      tpl.hospital_light_mode === "ambulance_strobe_night" ||
+      tpl.hospital_light_mode === "ultrasound_dark_glow"
+    ) {
+      const [inkHsp] = generateScenePrompts(
+        ch.id,
+        {
+          ...createDefaultCharacterConfig(),
+          style_preset: inkV2Key,
+          lighting_preset: resolveLightingForStyle(inkV2Key),
+        },
+        "3rd"
+      );
+      const spInkHsp = splitPromptPosAndNeg(inkHsp.prompt);
+      assert(
+        !/\bbacklighting\b/i.test(spInkHsp.posPrompt) &&
+          checkPosNegExactCollision(spInkHsp.posPrompt, spInkHsp.negPrompt).length === 0,
+        `${ch.id} (${tpl.hospital_light_mode}) under InkV2 must strip backlighting and stay collision-free`
+      );
+    }
+  }
+  assert.equal(
+    hspM6TrimmedCount,
+    0,
+    `Hospital Stealth Pack M6-Tune2 must have TRIMMED_PROMPTS_COUNT = 0 (got ${hspM6TrimmedCount})`
+  );
+
+  // (C2) Verify Wave 2 & Wave 3 instrument duos (HSP21/25/42/43 no partner penis/no condom + HSP41/46/42/43 enable_uterus_xray safe) & Wave 1 polish (HSP06)
+  for (const instId of ["HSP21", "HSP25", "HSP42", "HSP43"] as const) {
+    for (const gm of ["normal", "femboy", "futa_no_balls"] as const) {
+      const [instItem] = generateScenePrompts(
+        instId,
+        {
+          ...createDefaultCharacterConfig(),
+          gender_mode: gm,
+          enable_condom: true,
+          enable_uterus_xray: instId === "HSP42" || instId === "HSP43",
+        },
+        "3rd"
+      );
+      const spInst = splitPromptPosAndNeg(instItem.prompt);
+      assert.equal(
+        checkPosNegExactCollision(spInst.posPrompt, spInst.negPrompt).length,
+        0,
+        `${instId} [${gm}] with condom+xray toggled had pos/neg collision`
+      );
+      assert(
+        !instItem.subTitle.includes("[🛡️安全套]") && !/\bcondom\b/i.test(instItem.prompt),
+        `${instId} [${gm}] clinical instrument duo must bypass condom`
+      );
+      if ((instId === "HSP42" || instId === "HSP43") && spInst.posPrompt.includes("1.45::x-ray::")) {
+        assert.fail(`${instId} [${gm}] is_instrument_only_duo must bypass aux enable_uterus_xray`);
+      }
+      if (instId === "HSP25" && gm !== "normal") {
+        const c2Part = instItem.prompt.split("[Character 2 (D3)]")[1] || "";
+        assert(
+          !/\bpenis\b/i.test(c2Part) && !c2Part.includes("source#"),
+          `${instId} [${gm}] Multi-Box [Character 2] must omit bare penis & source# role`
+        );
+      }
+    }
+  }
+  for (const usId of ["HSP41", "HSP46"] as const) {
+    for (const gm of ["normal", "femboy", "futa_no_balls"] as const) {
+      const [usItem] = generateScenePrompts(
+        usId,
+        {
+          ...createDefaultCharacterConfig(),
+          gender_mode: gm,
+          enable_uterus_xray: true,
+          enable_condom: true,
+        },
+        "3rd"
+      );
+      const spUs = splitPromptPosAndNeg(usItem.prompt);
+      assert(
+        !spUs.posPrompt.includes("1.45::x-ray::") &&
+          checkPosNegExactCollision(spUs.posPrompt, spUs.negPrompt).length === 0,
+        `${usId} [${gm}] allow_ultrasound_internal_screen with enable_uterus_xray=true must NOT stack duplicate belly cutaway`
+      );
+    }
+  }
+  const [hsp06Fem] = generateScenePrompts(
+    "HSP06",
+    { ...createDefaultCharacterConfig(), gender_mode: "femboy" },
+    "3rd"
+  );
+  assert(
+    hsp06Fem.prompt.includes("standing behind him behind counter") &&
+      !hsp06Fem.prompt.includes("standing behind his behind counter"),
+    "Wave 1 polish: HSP06 femboy [Character 2] must read 'standing behind him behind counter'"
+  );
+
+  // (D) Hospital Solo-Insect Endurance verification on all 11 Solo scenes HSP16..20 + HSP36..40 + HSP45 (both anti_gore=true & false)
+  for (const hspSoloId of ["HSP16", "HSP17", "HSP18", "HSP19", "HSP20", "HSP36", "HSP37", "HSP38", "HSP39", "HSP40", "HSP45"] as const) {
+    for (const antiGoreFlag of [true, false] as const) {
+      const [hiItem] = generateScenePrompts(
+        hspSoloId,
+        {
+          ...createDefaultCharacterConfig(),
+          enable_solo_insect_mode: true,
+          enable_hospital_anti_gore: antiGoreFlag,
+        },
+        "3rd"
+      );
+      hspVerifiedCount++;
+      const spHi = splitPromptPosAndNeg(hiItem.prompt);
+      const colsHi = checkPosNegExactCollision(spHi.posPrompt, spHi.negPrompt);
+      assert.equal(
+        colsHi.length,
+        0,
+        `Hospital SoloInsect ${hspSoloId} (antiGore=${antiGoreFlag}) collision: ${colsHi.join(", ")}`
+      );
+      if (hspSoloId === "HSP18") {
+        assert(
+          spHi.posPrompt.includes("1.45::clinging to back::, gripping hips") &&
+            !/\b1\.55::pov::|\bpov\b/i.test(spHi.posPrompt),
+          "HSP18 rear solo-insect must route to clinging to back and strip 'pov' so giant fly renders visibly"
+        );
+      } else {
+        assert(
+          spHi.posPrompt.includes("1.45::clinging between thighs::"),
+          `${hspSoloId} frontal solo-insect must route to clinging between thighs`
+        );
+      }
+      if (hspSoloId === "HSP36") {
+        assert(
+          !/\bspeculum\b|\bobject insertion\b/i.test(spHi.posPrompt) &&
+            !spHi.negPrompt.includes(HOSPITAL_SPECULUM_HARDWARE_UC),
+          "HSP36 solo-insect must strip speculum/object insertion tags and skip HOSPITAL_SPECULUM_HARDWARE_UC"
+        );
+      }
+      if (hspSoloId === "HSP19" || hspSoloId === "HSP40") {
+        assert(
+          !/\bafter sex\b/i.test(spHi.posPrompt) &&
+            spHi.posPrompt.includes("cumdrip") &&
+            spHi.posPrompt.includes("cum on legs"),
+          `${hspSoloId} solo-insect must strip 'after sex' while retaining cumdrip & cum on legs`
+        );
+      }
+      if (hspSoloId === "HSP45") {
+        assert(
+          !/\bafter sex\b/i.test(spHi.posPrompt) &&
+            spHi.posPrompt.includes("cumdrip") &&
+            spHi.posPrompt.includes("clear sticky gel"),
+          "HSP45 solo-insect must strip 'after sex' while retaining cumdrip & clear sticky gel"
+        );
+      }
+      const negHiSet = new Set(
+        spHi.negPrompt
+          .split(",")
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean)
+      );
+      for (const mt of hspAntiMaskTokens) {
+        assert(negHiSet.has(mt), `Hospital SoloInsect ${hspSoloId} missing anti-mask token '${mt}'`);
+      }
+      if (!antiGoreFlag) {
+        assert(
+          !negHiSet.has("blood") && !negHiSet.has("gore") && !negHiSet.has("needle"),
+          `Hospital SoloInsect ${hspSoloId} (antiGore=false) leaked blood/gore/needle in UC`
+        );
+      }
+      const tokHi = countSeparatedT5Tokens({
+        posPrompt: spHi.posPrompt,
+        sceneNegPrompt: spHi.negPrompt,
+        ucPresetMode: "heavy",
+        appendQuality: true,
+      });
+      maxHspNegTokens = Math.max(maxHspNegTokens, tokHi.negTokens);
+      assert(
+        tokHi.posTokens <= 500 && tokHi.negTokens <= 512,
+        `Hospital SoloInsect ${hspSoloId} exceeded cap: pos=${tokHi.posTokens}, neg=${tokHi.negTokens}`
+      );
+    }
+  }
+
   console.log(
-    `PASS: Studio 2.0 Verified (${totalPrompts} scene prompts + ${insectVerifiedCount} InsectPartner AllPos P01~P77 [defaultMaxPos=${insectDefaultMaxPos}<=500, trimmed=${insectDefaultTrimmedCount}, defaultMaxNeg=${insectDefaultMaxNeg}<=512, m6MaxNeg=${insectM6MaxNeg}<=512, m2MaxNeg=${insectM2MaxNeg}<=512] + ${soloInsectVerifiedCount} SoloInsectEndurance 169 scenes [defaultMaxPos=${soloInsectDefaultMaxPos}<=500, trimmed=${soloInsectTrimmedCount}, defaultMaxNeg=${soloInsectDefaultMaxNeg}<=512, m6MaxNeg=${soloInsectM6MaxNeg}<=512, m2MaxNeg=${soloInsectM2MaxNeg}<=512] + 120 SF01~SF30 + ${kitchenVerifiedCount} Kitchen KTD01~KTD60/KT01~KT46 [maxPos=${maxKitchenPosTokens}<=500, MultiBox490=${maxMultiBox490PosTokens}<=490] + ${poolVerifiedCount} Pool PLD01~PLD22/PL01~PL11 [maxPos=${maxPoolPosTokens}<=500, PLD18=${maxPld18PosTokens}<=490] + ${specimenVerifiedCount} Specimen CV01~CV07 [maxPos=${maxSpecimenPosTokens}<=500, maxNeg=${maxSpecimenNegTokens}<=512] + ${bathroomVerifiedCount} Bathroom BT01~BT08 [maxPos=${maxBathroomPosTokens}<=500, maxNeg=${maxBathroomNegTokens}<=512] + ${houseworkVerifiedCount} Housework HWD01~HWD15 [maxPos=${maxHouseworkPosTokens}<=500, MultiBox490=${maxHouseworkMultiBoxPosTokens}<=490, maxNeg=${maxHouseworkNegTokens}<=512] + ${photoSubVerifiedCount} PhotoSubstitute PS01~PS04 [maxPos=${maxPhotoSubPosTokens}<=500, PS02=${maxPs02MultiBoxTokens}<=490, maxNeg=${maxPhotoSubNegTokens}<=512] + ${campingVerifiedCount} Camping CP01~CP12 [maxPos=${maxCampingPosTokens}<=500, MultiBox490=${maxCampingMultiBoxPosTokens}<=490, maxNeg=${maxCampingNegTokens}<=512] + ${afdVerifiedCount} AftersexDrip AFD01~AFD15 [maxPos=${maxAfdPosTokens}<=500, maxNeg=${maxAfdNegTokens}<=512] + ${onsenVerifiedCount} OnsenYukata ONS01~ONS55 [maxPos=${maxOnsenPosTokens}<=500, MultiBox490=${maxOnsenMultiBoxPosTokens}<=490, maxNeg=${maxOnsenNegTokens}<=512] + ${onsenSoloSpreadVerifiedCount} OnsenSoloSpread3Stage [maxPos=${maxOnsenSpreadPosTokens}<=500, maxNeg=${maxOnsenSpreadNegTokens}<=512] + ${carVerifiedCount} CarDuo CAR01~CAR20 [maxPos=${maxCarPosTokens}<=500, MultiBox490=${maxCarMultiBoxPosTokens}<=490, maxNeg=${maxCarNegTokens}<=512] + ${carSoloVerifiedCount} CarSolo3Stage CAR21~CAR25 [maxPos=${maxCarSoloPosTokens}<=500, maxNeg=${maxCarSoloNegTokens}<=512] + ${mtsVerifiedCount} Matsuri MTS01~MTS15 [maxPos=${maxMtsPosTokens}<=500, MultiBox490=${maxMtsMultiBoxPosTokens}<=490, maxNeg=${maxMtsNegTokens}<=512] + ${bchVerifiedCount} BeachPicnic BCH01~BCH23 [maxPos=${maxBchPosTokens}<=500, MultiBox490=${maxBchMultiBoxPosTokens}<=490, maxNeg=${maxBchNegTokens}<=512] = ${totalPrompts + insectVerifiedCount + soloInsectVerifiedCount + 120 + kitchenVerifiedCount + poolVerifiedCount + specimenVerifiedCount + bathroomVerifiedCount + houseworkVerifiedCount + photoSubVerifiedCount + campingVerifiedCount + afdVerifiedCount + onsenVerifiedCount + onsenSoloSpreadVerifiedCount + carVerifiedCount + carSoloVerifiedCount + mtsVerifiedCount + bchVerifiedCount} total prompts: 109 Positions x2 + MA0~MA11 + 348 Other Actions + 33 3-Stage Solo Spread CG Variations + Free Action, 6 Swimwear Outfits + Scene-Bound Venue Lighting + CV01~CV07 + BT01~BT08 + HWD01~HWD15 + PS01~PS04 + CP01~CP12 + AFD01~AFD15 + ONS01~ONS55 + CAR01~CAR25 + MTS01~MTS15 + BCH01~BCH23 Locks Verified, T5 32k vocab, Embedded M2 3-Slot Vibe + DPM++ 2M, Persistent Preset Delete, Local+LAN+Remote MCP Bridge Ready, zero Python).`
+    `PASS: Studio 2.0 Verified (${totalPrompts} scene prompts + ${insectVerifiedCount} InsectPartner AllPos P01~P77 [defaultMaxPos=${insectDefaultMaxPos}<=500, trimmed=${insectDefaultTrimmedCount}, defaultMaxNeg=${insectDefaultMaxNeg}<=512, m6MaxNeg=${insectM6MaxNeg}<=512, m2MaxNeg=${insectM2MaxNeg}<=512] + ${soloInsectVerifiedCount} SoloInsectEndurance 180 scenes [defaultMaxPos=${soloInsectDefaultMaxPos}<=500, trimmed=${soloInsectTrimmedCount}, defaultMaxNeg=${soloInsectDefaultMaxNeg}<=512, m6MaxNeg=${soloInsectM6MaxNeg}<=512, m2MaxNeg=${soloInsectM2MaxNeg}<=512] + 120 SF01~SF30 + ${kitchenVerifiedCount} Kitchen KTD01~KTD60/KT01~KT46 [maxPos=${maxKitchenPosTokens}<=500, MultiBox490=${maxMultiBox490PosTokens}<=490] + ${poolVerifiedCount} Pool PLD01~PLD22/PL01~PL11 [maxPos=${maxPoolPosTokens}<=500, PLD18=${maxPld18PosTokens}<=490] + ${specimenVerifiedCount} Specimen CV01~CV07 [maxPos=${maxSpecimenPosTokens}<=500, maxNeg=${maxSpecimenNegTokens}<=512] + ${bathroomVerifiedCount} Bathroom BT01~BT08 [maxPos=${maxBathroomPosTokens}<=500, maxNeg=${maxBathroomNegTokens}<=512] + ${houseworkVerifiedCount} Housework HWD01~HWD15 [maxPos=${maxHouseworkPosTokens}<=500, MultiBox490=${maxHouseworkMultiBoxPosTokens}<=490, maxNeg=${maxHouseworkNegTokens}<=512] + ${photoSubVerifiedCount} PhotoSubstitute PS01~PS04 [maxPos=${maxPhotoSubPosTokens}<=500, PS02=${maxPs02MultiBoxTokens}<=490, maxNeg=${maxPhotoSubNegTokens}<=512] + ${campingVerifiedCount} Camping CP01~CP12 [maxPos=${maxCampingPosTokens}<=500, MultiBox490=${maxCampingMultiBoxPosTokens}<=490, maxNeg=${maxCampingNegTokens}<=512] + ${afdVerifiedCount} AftersexDrip AFD01~AFD15 [maxPos=${maxAfdPosTokens}<=500, maxNeg=${maxAfdNegTokens}<=512] + ${onsenVerifiedCount} OnsenYukata ONS01~ONS55 [maxPos=${maxOnsenPosTokens}<=500, MultiBox490=${maxOnsenMultiBoxPosTokens}<=490, maxNeg=${maxOnsenNegTokens}<=512] + ${onsenSoloSpreadVerifiedCount} OnsenSoloSpread3Stage [maxPos=${maxOnsenSpreadPosTokens}<=500, maxNeg=${maxOnsenSpreadNegTokens}<=512] + ${carVerifiedCount} CarDuo CAR01~CAR20 [maxPos=${maxCarPosTokens}<=500, MultiBox490=${maxCarMultiBoxPosTokens}<=490, maxNeg=${maxCarNegTokens}<=512] + ${carSoloVerifiedCount} CarSolo3Stage CAR21~CAR25 [maxPos=${maxCarSoloPosTokens}<=500, maxNeg=${maxCarSoloNegTokens}<=512] + ${mtsVerifiedCount} Matsuri MTS01~MTS15 [maxPos=${maxMtsPosTokens}<=500, MultiBox490=${maxMtsMultiBoxPosTokens}<=490, maxNeg=${maxMtsNegTokens}<=512] + ${bchVerifiedCount} BeachPicnic BCH01~BCH23 [maxPos=${maxBchPosTokens}<=500, MultiBox490=${maxBchMultiBoxPosTokens}<=490, maxNeg=${maxBchNegTokens}<=512] + ${hspVerifiedCount} HospitalStealth HSP01~HSP46 [SingleMaxPos=${maxHspSinglePosTokens}<=500, MultiBox490=${maxHspMultiBoxPosTokens}<=490, trimmed=${hspM6TrimmedCount}, maxNeg=${maxHspNegTokens}<=512] = ${totalPrompts + insectVerifiedCount + soloInsectVerifiedCount + 120 + kitchenVerifiedCount + poolVerifiedCount + specimenVerifiedCount + bathroomVerifiedCount + houseworkVerifiedCount + photoSubVerifiedCount + campingVerifiedCount + afdVerifiedCount + onsenVerifiedCount + onsenSoloSpreadVerifiedCount + carVerifiedCount + carSoloVerifiedCount + mtsVerifiedCount + bchVerifiedCount + hspVerifiedCount} total prompts: 109 Positions x2 + MA0~MA11 + 394 Other Actions + 42 3-Stage Solo Spread CG Variations + Free Action, 6 Swimwear Outfits + Scene-Bound Venue Lighting + CV01~CV07 + BT01~BT08 + HWD01~HWD15 + PS01~PS04 + CP01~CP12 + AFD01~AFD15 + ONS01~ONS55 + CAR01~CAR25 + MTS01~MTS15 + BCH01~BCH23 + HSP01~HSP46 Locks Verified, T5 32k vocab, Embedded M2 3-Slot Vibe + DPM++ 2M, Persistent Preset Delete, Local+LAN+Remote MCP Bridge Ready, zero Python).`
   );
 }
 

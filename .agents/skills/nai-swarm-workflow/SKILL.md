@@ -75,5 +75,17 @@ Use this skill whenever launching `/swarm` in this workspace or orchestrating pr
 
 ## 3. Agent-Managed Bridges (`17890` NAI & `8188` ComfyUI) & Remote `18080` Contract
 
-- **MANDATORY `17890` MCP-Only NAI Rendering**: Strictly forbidden to write `.ts`/`.mjs`/`tsx` scripts calling `image.novelai.net` or `naiApiClient.ts` directly. All NAI renders go through `POST http://127.0.0.1:17890/api/rpc` and inspect **only** `outputs/_mcp_live_preview/*.jpg` (`local_preview_path`). If `connected_clients: 0`, stop and report to `@coordinator` to revive `http://127.0.0.1:17890/` in the built-in browser (`localStorage` API Token persists on `127.0.0.1:17890`).
+- **MANDATORY `17890` MCP-Only NAI Rendering**: Strictly forbidden to write `.ts`/`.mjs`/`tsx` scripts calling `image.novelai.net` or `naiApiClient.ts` directly. All NAI renders go through `POST http://127.0.0.1:17890/api/rpc` and inspect **only** `outputs/_mcp_live_preview/*.jpg` (`local_preview_path`).
+- **`17890` Bridge Health & Local vs. Remote Connection**:
+  - Check `GET http://127.0.0.1:17890/health` first and verify `connected_clients > 0`.
+  - **Local `17890` vs. Remote `9061` Distinction**: If the browser is opened on remote `https://kangetsu.online:9061/` without manually pointing its bridge to `127.0.0.1:17890`, local `17890` reports `connected_clients: 0`. Always open `http://127.0.0.1:17890/` for local live control (`localStorage` API Token persists on `127.0.0.1:17890`); if `connected_clients: 0`, stop and report to `@coordinator` to revive `http://127.0.0.1:17890/` in the built-in browser.
+- **`POST http://127.0.0.1:17890/api/rpc` Request Format & Method Mapping**:
+  - JSON body: `{"method": "<method_name>", "params": {...}}`
+  - **Browser-dispatched RPC methods**: `get_state`, `update_config`, `set_manual_prompt`, `manage_presets`, `manage_vibes`, `list_files`, `manage_files`, `trigger_generate`, `get_latest_image`.
+  - **Server-direct method**: `list_options` (resolved locally by the bridge without forwarding to the browser).
+  - **`nai_*` alias compatibility**: Legacy MCP tool names (`nai_get_state`, `nai_update_config`, `nai_set_manual_prompt`, `nai_manage_presets`, `nai_manage_vibes`, `nai_list_files`, `nai_manage_files`, `nai_generate` -> `trigger_generate`, `nai_get_latest_image`, `nai_list_options`) are automatically normalized to the canonical methods above.
+  - **Payload & PowerShell Pitfall Guards**:
+    - `update_config`: Nest character fields under `params.character_config` and API/canvas/model fields under `params.api_settings` (`/api/rpc` also auto-folds misplaced top-level fields as a fallback).
+    - `set_manual_prompt`: **Never pass `unlock: true` together with `positive` / `negative` / `replace_target`**; only send `{"unlock": true}` alone when restoring auto-compilation.
+    - PowerShell HTTP calls: Use `@' ... '@` single-quoted here-string + `-ContentType "application/json; charset=utf-8"` and pipe responses through `| ConvertTo-Json -Depth 6` so nested fields (e.g., `result.latest_image.local_preview_path`) are not truncated.
 - **Remote `18080` Security & Verification**: Target `ssh tskg@kangetsu.online -p 9097` (`/home/tskg/novelai-workbench/`, port `18080`, public `https://kangetsu.online:9061/`). Upload **only** `NovelAI_Workbench.html` (`server.py` daemon via `server.pid`), verify `http://127.0.0.1:18080/health` (`200`) and strict TLS `https://kangetsu.online:9061/` (`200 OK`, 100% SHA-256 match).

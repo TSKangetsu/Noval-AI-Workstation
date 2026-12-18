@@ -135,6 +135,26 @@ import {
   type BeachPicnicActionCategory,
   type JavelinBeachSkinInjectionSpec,
 } from "./beachPicnicActionsData";
+import {
+  ALL_RAW_HOSPITAL_ENTRIES,
+  HOSPITAL_ANTI_BEDROOM_UC,
+  HOSPITAL_ANTI_GORE_UC,
+  HOSPITAL_ANTI_MASK_UC,
+  HOSPITAL_CANON_UNIFORM_BAN_UC,
+  HOSPITAL_CROWD_GUARD_UC,
+  HOSPITAL_FOOT_ANAT_UC,
+  HOSPITAL_LIGHT_DEFAULTS,
+  HOSPITAL_PATIENT_UNIFORM_BAN_UC,
+  HOSPITAL_PURE_SPREAD_ANTI_CUM_UC,
+  HOSPITAL_SOLO_PARTNER_BAN_UC,
+  HOSPITAL_SOLO_SPREAD_EXTRA_UC,
+  HOSPITAL_SPECULUM_HARDWARE_UC,
+  type HospitalActionCategory,
+  type HospitalCameraMode,
+  type HospitalLightMode,
+  type HospitalLightSpec,
+  type HospitalRole,
+} from "./hospitalActionsData";
 
 export {
   AFTERSEX_DRIP_DRESSED_CHEST_UC,
@@ -171,6 +191,18 @@ export {
   FOOT_ANAT_UC,
   FUTA_APRON_NO_LEGWEAR,
   FUTA_NAKED_APRON_CORE,
+  HOSPITAL_ANTI_BEDROOM_UC,
+  HOSPITAL_ANTI_GORE_UC,
+  HOSPITAL_ANTI_MASK_UC,
+  HOSPITAL_CANON_UNIFORM_BAN_UC,
+  HOSPITAL_CROWD_GUARD_UC,
+  HOSPITAL_FOOT_ANAT_UC,
+  HOSPITAL_LIGHT_DEFAULTS,
+  HOSPITAL_PATIENT_UNIFORM_BAN_UC,
+  HOSPITAL_PURE_SPREAD_ANTI_CUM_UC,
+  HOSPITAL_SOLO_PARTNER_BAN_UC,
+  HOSPITAL_SOLO_SPREAD_EXTRA_UC,
+  HOSPITAL_SPECULUM_HARDWARE_UC,
   HOUSEWORK_LIGHT_DEFAULTS,
   JAVELIN_BEACH_SKIN_INJECTION,
   KITCHEN_LANDSCAPE_ANTI_LETTERBOX_UC,
@@ -212,6 +244,11 @@ export {
   type CarInteriorActionCategory,
   type CarLightMode,
   type CarLightSpec,
+  type HospitalActionCategory,
+  type HospitalCameraMode,
+  type HospitalLightMode,
+  type HospitalLightSpec,
+  type HospitalRole,
   type HouseworkActionCategory,
   type HouseworkDuoMeta,
   type HouseworkLightMode,
@@ -379,6 +416,17 @@ export interface OtherActionTemplate {
   beach_partner_tags?: string;
   beach_femboy_partner_tags?: string;
   beach_expr_tags?: string;
+  is_hospital_scene?: boolean;
+  is_hospital_solo?: boolean;
+  hospital_light_mode?: HospitalLightMode;
+  hospital_camera_mode?: HospitalCameraMode;
+  hospital_role?: HospitalRole;
+  allow_69?: boolean;
+  use_foot_anat_uc?: boolean;
+  allow_ultrasound_internal_screen?: boolean;
+  is_instrument_only_duo?: boolean;
+  hospital_partner_tags?: string;
+  hospital_expr_tags?: string;
 }
 
 export interface OtherActionChapter {
@@ -414,6 +462,7 @@ export const OTHER_ACTION_CATEGORIES: string[] = [
   "23. 车内玩法",
   "24. 夏日祭典",
   "25. 海滩野餐",
+  "26. 医院暗影",
 ];
 
 export const SF_MIRROR_UC = "pov hands, extra hands, 3 hands, extra fingers, bad hands";
@@ -1950,6 +1999,73 @@ const MAPPED_BEACH_ENTRIES: RawSfEntry[] = ALL_RAW_BEACH_ENTRIES.map((bch) => {
   };
 });
 
+const MAPPED_HOSPITAL_ENTRIES: RawSfEntry[] = ALL_RAW_HOSPITAL_ENTRIES.map((hsp) => {
+  const lightSpec = HOSPITAL_LIGHT_DEFAULTS[hsp.hospital_light_mode];
+  const lightingMode: SfLightingMode =
+    hsp.hospital_light_mode === "night_shift_desk_amber"
+      ? "warm_spot"
+      : hsp.hospital_light_mode === "ward_curtain_daylight" ||
+          hsp.hospital_light_mode === "morning_rounds_sunlit"
+        ? "sunlit_indoor"
+        : "enclosed_indoor";
+
+  const femboyProse = hsp.prose
+    .replace(/\ba female doctor\b/gi, "a crossdressing boy doctor")
+    .replace(/\ba nurse\b/gi, "a crossdressing nurse boy")
+    .replace(/\ba blushing patient\b/gi, "a blushing crossdressing boy patient")
+    .replace(/\bsqueezing her bare breasts snugly\b/gi, "pressing his flat chest snugly")
+    .replace(/\bbare breasts\b/gi, "flat chest")
+    .replace(/\b(behind|pressing|licking|into|holds|takes|gives|around|for) her\b/gi, "$1 him")
+    .replace(/\bShe\b/g, "He")
+    .replace(/\bshe\b/g, "he")
+    .replace(/\bhers\b/gi, "his")
+    .replace(/\bher\b/gi, "his");
+
+  return {
+    id: hsp.id,
+    title: hsp.title,
+    sub: hsp.sub,
+    category: hsp.category,
+    canvas: hsp.canvas,
+    camera_mode: "direct",
+    lighting_mode: lightingMode,
+    hospital_light_mode: hsp.hospital_light_mode,
+    hospital_camera_mode: hsp.hospital_camera_mode,
+    hospital_role: hsp.hospital_role,
+    barefoot: hsp.barefoot,
+    chest_covered: hsp.chest_covered,
+    allow_speculum: Boolean(hsp.allow_speculum),
+    allow_69: Boolean(hsp.allow_69),
+    use_foot_anat_uc: Boolean(hsp.use_foot_anat_uc),
+    allow_ultrasound_internal_screen: Boolean(hsp.allow_ultrasound_internal_screen),
+    is_instrument_only_duo: Boolean(hsp.is_instrument_only_duo),
+    is_hospital_scene: true,
+    is_hospital_solo: hsp.is_solo,
+    is_precoital_invite: Boolean(hsp.is_precoital_invite),
+    is_aftermath_overflow: Boolean(hsp.is_aftermath_overflow),
+    hospital_partner_tags: hsp.partner_tags,
+    hospital_expr_tags: hsp.expr_tags,
+    light_badge: lightSpec.badge,
+    light_tags: lightSpec.pos,
+    light_prose: "",
+    builtin_outfit: hsp.outfit_tags,
+    femboy_outfit: hsp.femboy_outfit_tags,
+    framing_tags: hsp.framing_tags,
+    env_tags: hsp.env_tags,
+    core_prop_tags: hsp.core_prop_tags,
+    female_tags: hsp.female_tags,
+    femboy_tags: hsp.femboy_tags,
+    futa_tags: hsp.futa_tags,
+    female_prose: hsp.prose,
+    femboy_prose: femboyProse,
+    futa_prose: hsp.prose,
+    prose_outfit_phrase: hsp.prose_outfit_phrase,
+    solo_spread_spec: hsp.solo_spread_spec,
+    solo_spread_disabled_reason: hsp.solo_spread_disabled_reason,
+    extra_neg: hsp.extra_neg,
+  };
+});
+
 const ALL_RAW_OTHER_ENTRIES: RawSfEntry[] = [
   ...RAW_SF_ENTRIES,
   ...ALL_RAW_KITCHEN_ENTRIES,
@@ -1964,6 +2080,7 @@ const ALL_RAW_OTHER_ENTRIES: RawSfEntry[] = [
   ...MAPPED_CAR_ENTRIES,
   ...MAPPED_MATSURI_ENTRIES,
   ...MAPPED_BEACH_ENTRIES,
+  ...MAPPED_HOSPITAL_ENTRIES,
 ];
 
 export const OTHER_ACTION_TEMPLATES: Record<string, OtherActionTemplate> = Object.fromEntries(
@@ -2024,7 +2141,8 @@ export function isSoloInsectEligibleScene(sceneId: string): boolean {
     tpl.is_onsen_duo ||
     (tpl.is_car_scene && !tpl.is_car_solo) ||
     (tpl.is_matsuri_scene && !tpl.is_matsuri_solo) ||
-    (tpl.is_beach_scene && !tpl.is_beach_solo)
+    (tpl.is_beach_scene && !tpl.is_beach_solo) ||
+    (tpl.is_hospital_scene && !tpl.is_hospital_solo)
   ) {
     return false;
   }

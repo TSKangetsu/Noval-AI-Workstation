@@ -3856,7 +3856,9 @@ export class WorkbenchApp {
 
     const otherTpl = OTHER_ACTION_TEMPLATES[this.activeSceneId];
     const hasBuiltinXray = Boolean(
-      otherTpl?.builtin_xray || otherTpl?.kitchen_duo?.channel === "builtin_xray"
+      otherTpl?.builtin_xray ||
+        otherTpl?.kitchen_duo?.channel === "builtin_xray" ||
+        otherTpl?.allow_ultrasound_internal_screen
     );
     const isKtd = this.activeSceneId.startsWith("KTD");
     const isPld = this.activeSceneId.startsWith("PLD");
@@ -3870,12 +3872,13 @@ export class WorkbenchApp {
     const isCar = this.activeSceneId.startsWith("CAR");
     const isMts = this.activeSceneId.startsWith("MTS");
     const isBch = this.activeSceneId.startsWith("BCH");
+    const isHsp = Boolean(otherTpl?.is_hospital_scene) || this.activeSceneId.startsWith("HSP");
     const isCvDuo = this.activeSceneId === "CV04";
     const isKtSolo = this.activeSceneId.startsWith("KT") && !isKtd;
     const isPlSolo = this.activeSceneId.startsWith("PL") && !isPld;
-    const hasCondomChip = isKtd || isPld || isCvDuo || isHwd || isPs || isCp || isAfd || isOns || isCar || isMts || isBch;
+    const hasCondomChip = isKtd || isPld || isCvDuo || isHwd || isPs || isCp || isAfd || isOns || isCar || isMts || isBch || isHsp;
     const supportsInternalXray =
-      isKtd || isPld || isKtSolo || isPlSolo || isCv || isBt || isHwd || isPs || isCp || isAfd || isOns || isCar || isMts || isBch;
+      isKtd || isPld || isKtSolo || isPlSolo || isCv || isBt || isHwd || isPs || isCp || isAfd || isOns || isCar || isMts || isBch || isHsp;
     const isFemboy = (this.cfg.gender_mode ?? "normal") === "femboy";
     const xrayAllowed = supportsInternalXray || !isFemboy;
 
@@ -3922,7 +3925,7 @@ export class WorkbenchApp {
       btnCondom.disabled = soloInsectOtherOn;
       btnCondom.title = soloInsectOtherOn
         ? "虫子忍耐模式开启时自动跳过安全套"
-        : "开关双人厨房 (KTD01~KTD60) / 公共泳池 (PLD01~PLD22) / 双人采精 (CV04) / 家务干扰 (HWD01~HWD15) / 替身盖照 (PS01~PS04) / 露营野餐 (CP01~CP12) / 事后滑落 (AFD01~AFD15) / 温泉浴衣 (ONS01~ONS55) / 车内玩法 (CAR01~CAR25) / 夏日祭典 (MTS01~MTS15) / 海滩野餐 (BCH01~BCH23) 动作的安全套表现词条";
+        : "开关双人厨房 (KTD01~KTD60) / 公共泳池 (PLD01~PLD22) / 双人采精 (CV04) / 家务干扰 (HWD01~HWD15) / 替身盖照 (PS01~PS04) / 露营野餐 (CP01~CP12) / 事后滑落 (AFD01~AFD15) / 温泉浴衣 (ONS01~ONS55) / 车内玩法 (CAR01~CAR25) / 夏日祭典 (MTS01~MTS15) / 海滩野餐 (BCH01~BCH23) / 医院暗影 (HSP01~HSP46) 动作的安全套表现词条";
       btnCondom.addEventListener("click", () => {
         this.cfg.enable_condom = !this.cfg.enable_condom;
         this.onCfgChanged();
@@ -3995,9 +3998,27 @@ export class WorkbenchApp {
       });
     }
 
+    let btnHospitalAntiGore: HTMLButtonElement | null = null;
+    if (isHsp) {
+      const antiGoreOn = this.cfg.enable_hospital_anti_gore !== false;
+      btnHospitalAntiGore = this.el(
+        "button",
+        `chip-btn${antiGoreOn ? " active" : ""}`,
+        "🩸 反血腥惊悚"
+      );
+      btnHospitalAntiGore.title =
+        "医院暗影专属可调负向开关（默认开启）：屏蔽血腥、伤口、针头、手术刀与废弃医院恐怖画风；关闭后允许自行叠加强医学器材或暗黑重口题材（常驻反口罩屏蔽不受此开关影响）";
+      btnHospitalAntiGore.addEventListener("click", () => {
+        this.cfg.enable_hospital_anti_gore = !antiGoreOn;
+        this.onCfgChanged();
+        this.renderRightModeView();
+      });
+    }
+
     const r1Controls: HTMLElement[] = [btnSceneOutfit];
     if (btnSoloInsectOther) r1Controls.push(btnSoloInsectOther);
     if (btnSoloSpread) r1Controls.push(btnSoloSpread);
+    if (btnHospitalAntiGore) r1Controls.push(btnHospitalAntiGore);
     if (btnCondom) r1Controls.push(btnCondom);
     r1Controls.push(btnXray, btnTrans, this.buildPixivBarCensorChip(false));
     r1.append(...r1Controls);
@@ -4009,7 +4030,7 @@ export class WorkbenchApp {
     const searchInp = this.el("input") as HTMLInputElement;
     searchInp.type = "text";
     searchInp.placeholder =
-      "🔍 搜索 TN / BG / SF / KTD / KT / PLD / PL / CV / BT / HWD / PS / CP / AFD / ONS / CAR / MTS / BCH 编号或关键词...";
+      "🔍 搜索 TN / BG / SF / KTD / KT / PLD / PL / CV / BT / HWD / PS / CP / AFD / ONS / CAR / MTS / BCH / HSP 编号或关键词...";
     searchInp.value = this.otherSearchQuery;
     searchInp.addEventListener("input", () => {
       this.otherSearchQuery = searchInp.value.trim();
@@ -4066,6 +4087,7 @@ export class WorkbenchApp {
       "23. 车内玩法",
       "24. 夏日祭典",
       "25. 海滩野餐",
+      "26. 医院暗影",
     ];
     const extraCats = Array.from(new Set(allOther.map((c) => c.category))).filter(
       (c) => !baseCats.includes(c)
@@ -8532,6 +8554,7 @@ export class WorkbenchApp {
         solo_spread_mode: resolveSoloSpreadMode(this.cfg),
         enable_solo_spread: resolveSoloSpreadMode(this.cfg) !== "off",
         enable_solo_insect_mode: Boolean(this.cfg.enable_solo_insect_mode),
+        enable_hospital_anti_gore: this.cfg.enable_hospital_anti_gore !== false,
       },
       solo_spread_eligible:
         this.actionMode === "other"
@@ -8541,6 +8564,10 @@ export class WorkbenchApp {
         this.actionMode === "other" || this.actionMode === "multi_angle"
           ? isSoloInsectEligibleScene(this.activeSceneId)
           : false,
+      hospital_anti_gore_eligible:
+        this.actionMode === "other" &&
+        (Boolean(OTHER_ACTION_TEMPLATES[this.activeSceneId]?.is_hospital_scene) ||
+          this.activeSceneId.startsWith("HSP")),
       api_settings: {
         ...safeApiSettings,
         has_api_token: Boolean(this.apiSettings.api_token.trim()),
@@ -8658,6 +8685,13 @@ export class WorkbenchApp {
         this.cfg.enable_solo_insect_mode = Boolean(cfgPatch.enable_solo_insect_mode);
         if (!changedNotes.includes("enable_solo_insect_mode")) {
           changedNotes.push("enable_solo_insect_mode");
+        }
+      }
+
+      if (cfgPatch.enable_hospital_anti_gore !== undefined) {
+        this.cfg.enable_hospital_anti_gore = Boolean(cfgPatch.enable_hospital_anti_gore);
+        if (!changedNotes.includes("enable_hospital_anti_gore")) {
+          changedNotes.push("enable_hospital_anti_gore");
         }
       }
 

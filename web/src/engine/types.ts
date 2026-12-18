@@ -73,6 +73,7 @@ export interface CharacterConfig {
   enable_solo_spread?: boolean;
   solo_spread_mode?: SoloSpreadMode;
   enable_solo_insect_mode?: boolean;
+  enable_hospital_anti_gore?: boolean;
   pixiv_bar_censor?: PixivBarCensorMode;
   iphone_wallpaper_mode?: IphoneWallpaperMode;
   other_use_scene_outfit?: boolean;
@@ -155,6 +156,7 @@ export function createDefaultCharacterConfig(): CharacterConfig {
     enable_solo_spread: false,
     solo_spread_mode: "off",
     enable_solo_insect_mode: false,
+    enable_hospital_anti_gore: true,
     pixiv_bar_censor: "off",
     iphone_wallpaper_mode: "off",
     other_use_scene_outfit: true,

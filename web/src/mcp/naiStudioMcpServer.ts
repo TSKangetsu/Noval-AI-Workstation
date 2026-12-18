@@ -1050,9 +1050,111 @@ class BridgeHub {
           params?: Record<string, unknown>;
           timeoutMs?: number;
         };
+        const params = body.params ?? {};
+        const rawMethod = String(body.method || "").trim();
+        if (rawMethod === "list_options" || rawMethod === "nai_list_options") {
+          const result = lookupPresetCatalog(
+            String(params.category || "all"),
+            String(params.query || "")
+          );
+          res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+          res.end(JSON.stringify({ ok: true, result }));
+          return;
+        }
+        const RPC_METHOD_ALIASES: Record<string, string> = {
+          nai_get_state: "get_state",
+          nai_update_config: "update_config",
+          nai_set_manual_prompt: "set_manual_prompt",
+          nai_manage_presets: "manage_presets",
+          nai_manage_vibes: "manage_vibes",
+          nai_list_files: "list_files",
+          nai_manage_files: "manage_files",
+          nai_generate: "trigger_generate",
+          nai_get_latest_image: "get_latest_image",
+        };
+        const normalizedMethod = RPC_METHOD_ALIASES[rawMethod] ?? rawMethod;
+        let dispatchParams: Record<string, unknown> = { ...params };
+        if (normalizedMethod === "update_config") {
+          const CHAR_CONFIG_KEYS = new Set<string>([
+            "char_tag", "extra_char_tags", "gender_mode", "body_preset", "bust_preset",
+            "skin_preset", "outfit_preset", "outfit_state_mode", "custom_outfit_tags",
+            "keep_canon_elements", "legwear_preset", "style_preset", "lighting_preset",
+            "env_preset", "custom_style_pos", "custom_style_neg", "morph_preset",
+            "pubic_preset", "pigment_preset", "fluid_scale", "perspective_mode",
+            "enable_quality", "enable_style", "enable_identity", "enable_body",
+            "enable_outfit", "enable_clothing_state", "enable_legwear", "enable_background",
+            "enable_expression", "enable_anatomy", "enable_action_fluids", "enable_t5_prose",
+            "enable_negatives", "enable_multi_angle_nsfw", "enable_uterus_xray",
+            "enable_condom", "enable_solo_spread", "solo_spread_mode",
+            "enable_solo_insect_mode", "enable_hospital_anti_gore", "pixiv_bar_censor",
+            "other_use_scene_outfit", "pos_transparent_bg", "pos_scene", "pos_male_mode",
+            "pos_show_penis", "pos_stage", "free_action_tags", "free_action_prose",
+            "free_action_nsfw", "expr_preset", "expr_eye_state", "expr_mouth_state",
+            "expr_brow_blush", "expr_heart_eyes", "expr_empty_eyes", "expr_tears",
+            "custom_expression_tags", "pos_token_limit",
+          ]);
+          const API_SETTINGS_KEYS = new Set<string>([
+            "model", "steps", "canvas_preset", "iphone_wallpaper_mode", "scale",
+            "cfg_rescale", "seed", "batch_count", "uc_preset_mode",
+            "keep_inline_negatives", "extra_uc", "append_v5_quality",
+            "vibe_transfer_enabled", "vibe_normalize_strength", "auto_download",
+            "use_webp_transfer", "auto_upscale_replace",
+          ]);
+          const charPatch: Record<string, unknown> =
+            dispatchParams.character_config &&
+            typeof dispatchParams.character_config === "object" &&
+            !Array.isArray(dispatchParams.character_config)
+              ? { ...(dispatchParams.character_config as Record<string, unknown>) }
+              : {};
+          const apiPatch: Record<string, unknown> =
+            dispatchParams.api_settings &&
+            typeof dispatchParams.api_settings === "object" &&
+            !Array.isArray(dispatchParams.api_settings)
+              ? { ...(dispatchParams.api_settings as Record<string, unknown>) }
+              : {};
+          let touchedChar = false;
+          let touchedApi = false;
+          for (const key of Object.keys(dispatchParams)) {
+            if (CHAR_CONFIG_KEYS.has(key)) {
+              if (!(key in charPatch)) {
+                charPatch[key] = dispatchParams[key];
+                touchedChar = true;
+              }
+              delete dispatchParams[key];
+            } else if (API_SETTINGS_KEYS.has(key)) {
+              if (!(key in apiPatch)) {
+                apiPatch[key] = dispatchParams[key];
+                touchedApi = true;
+              }
+              if (key === "iphone_wallpaper_mode" && !("iphone_wallpaper_mode" in charPatch)) {
+                charPatch.iphone_wallpaper_mode = dispatchParams[key];
+                touchedChar = true;
+              }
+              delete dispatchParams[key];
+            }
+          }
+          if ("iphone_wallpaper_mode" in apiPatch && !("iphone_wallpaper_mode" in charPatch)) {
+            charPatch.iphone_wallpaper_mode = apiPatch.iphone_wallpaper_mode;
+            touchedChar = true;
+          }
+          if (touchedChar || "character_config" in dispatchParams) {
+            dispatchParams.character_config = charPatch;
+          }
+          if (touchedApi || "api_settings" in dispatchParams) {
+            dispatchParams.api_settings = apiPatch;
+          }
+        } else if (normalizedMethod === "set_manual_prompt") {
+          const hasTextMutation =
+            (typeof dispatchParams.positive === "string" && dispatchParams.positive.trim().length > 0) ||
+            (typeof dispatchParams.negative === "string" && dispatchParams.negative.trim().length > 0) ||
+            (typeof dispatchParams.replace_target === "string" && dispatchParams.replace_target.trim().length > 0);
+          if (hasTextMutation && dispatchParams.unlock === true) {
+            delete dispatchParams.unlock;
+          }
+        }
         const result = await this.dispatchLocalBrowserRpc(
-          body.method,
-          body.params ?? {},
+          normalizedMethod,
+          dispatchParams,
           body.timeoutMs ?? 20000
         );
         res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
@@ -1298,7 +1400,8 @@ function lookupPresetCatalog(category: string, query = ""): Record<string, unkno
           !q ||
           c.id.toLowerCase().includes(q) ||
           c.title.toLowerCase().includes(q) ||
-          c.sub.toLowerCase().includes(q)
+          c.sub.toLowerCase().includes(q) ||
+          c.category.toLowerCase().includes(q)
       ).map((c) => {
         const sfCatMap: Record<string, string> = {
           "1. 对镜私拍": "3. 对镜私拍",
@@ -1321,6 +1424,9 @@ function lookupPresetCatalog(category: string, query = ""): Record<string, unkno
               }
             : {}),
           ...(isSoloInsectEligibleScene(c.id) ? { solo_insect_eligible: true } : {}),
+          ...(Boolean(tpl?.is_hospital_scene) || c.id.startsWith("HSP")
+            ? { hospital_anti_gore_eligible: true }
+            : {}),
         };
       }),
     ],
@@ -1344,7 +1450,7 @@ const MCP_TOOLS = [
   {
     name: "nai_get_state",
     description:
-      "Read the live state of the open NovelAI_Workbench.html webpage, including active CharacterConfig (with enable_solo_insect_mode, solo_spread_mode, expr_preset, pos_male_mode), solo_spread_eligible & solo_insect_eligible flags, model/sampling settings (with API token redacted), active pose/mode, compiled Positive & Negative prompts, exact T5 token counts, Vibe Transfer slots, saved presets, and gallery status.",
+      "Read the live state of the open NovelAI_Workbench.html webpage, including active CharacterConfig (with enable_solo_insect_mode, enable_hospital_anti_gore, solo_spread_mode, expr_preset, pos_male_mode), solo_spread_eligible, solo_insect_eligible & hospital_anti_gore_eligible flags, model/sampling settings (with API token redacted), active pose/mode, compiled Positive & Negative prompts, exact T5 token counts, Vibe Transfer slots, saved presets, and gallery status.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -1353,7 +1459,7 @@ const MCP_TOOLS = [
   {
     name: "nai_list_options",
     description:
-      "List exact built-in preset keys and pose IDs supported by NovelAI Studio 2.0 (styles, lighting, outfits including 6 Pool swimwear presets, body, bust, anatomy, expressions including 5 habituated mild-climax presets, pos_male_modes including insect, 77 poses P01~P77, MA0~MA11 & MA7A~MA7E, SF01~SF30, KTD01~KTD60, KT01~KT46, PLD01~PLD22, PL01~PL11, CV01~CV07, BT01~BT08, HWD01~HWD15, PS01~PS04, CP01~CP12, AFD01~AFD15, ONS01~ONS55, CAR01~CAR25, MTS01~MTS15, BCH01~BCH22, etc., plus solo_spread_eligible & solo_insect_eligible flags) before calling nai_update_config.",
+      "List exact built-in preset keys and pose IDs supported by NovelAI Studio 2.0 (styles, lighting, outfits including 6 Pool swimwear presets, body, bust, anatomy, expressions including 5 habituated mild-climax presets, pos_male_modes including insect, 77 poses P01~P77, MA0~MA11 & MA7A~MA7E, SF01~SF30, KTD01~KTD60, KT01~KT46, PLD01~PLD22, PL01~PL11, CV01~CV07, BT01~BT08, HWD01~HWD15, PS01~PS04, CP01~CP12, AFD01~AFD15, ONS01~ONS55, CAR01~CAR25, MTS01~MTS15, BCH01~BCH22, HSP01~HSP46 [26. 医院暗影, 46 scenes], etc., plus solo_spread_eligible, solo_insect_eligible & hospital_anti_gore_eligible flags) before calling nai_update_config.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1372,14 +1478,14 @@ const MCP_TOOLS = [
   {
     name: "nai_update_config",
     description:
-      "Directly push configuration changes to the open NovelAI_Workbench.html webpage in real time. Supports updating any CharacterConfig field (char_tag, extra_char_tags, gender_mode: 'normal'|'femboy'|'futa_no_balls'|'futa_with_balls', body_preset, bust_preset, outfit_preset, custom_outfit_tags, outfit_state_mode, style_preset, lighting_preset, expr_preset [incl. 5 habituated mild-climax presets], pos_stage, pos_male_mode [incl. insect], pos_scene, enable_condom, enable_uterus_xray, enable_solo_insect_mode [boolean for 169 eligible solo scenes: 153 other solo + MA1..MA11 & MA7A..MA7E, excl. BT01..BT08 & MA0; auto-applies composed expression when expr_preset is Auto], solo_spread_mode: 'off'|'pure'|'cum', enable_solo_spread, pixiv_bar_censor: 'off'|'white'|'black'|'mosaic', other_use_scene_outfit, free_action_tags, free_action_prose, free_action_nsfw, etc.), NaiApiSettings (model, steps, scale, cfg_rescale, canvas_preset, iphone_wallpaper_mode: 'off'|'canvas_only'|'lockscreen', seed, batch_count, auto_upscale_replace), action_mode ('positions' | 'multi_angle' | 'other' | 'free'), and active_scene_id ('P01'..'P77' | 'MP01'..'MP15' | 'TN01'..'TN12' | 'BG01'..'BG20' | 'MA0'..'MA11' | 'MA7A'..'MA7E' | 'SF01'..'SF30' | 'KTD01'..'KTD60' | 'KT01'..'KT46' | 'PLD01'..'PLD22' | 'PL01'..'PL11' | 'CV01'..'CV07' | 'BT01'..'BT08' | 'HWD01'..'HWD15' | 'PS01'..'PS04' | 'CP01'..'CP12' | 'AFD01'..'AFD15' | 'ONS01'..'ONS55' | 'CAR01'..'CAR25' | 'MTS01'..'MTS15' | 'BCH01'..'BCH22' | 'FREE').",
+      "Directly push configuration changes to the open NovelAI_Workbench.html webpage in real time. Supports updating any CharacterConfig field (char_tag, extra_char_tags, gender_mode: 'normal'|'femboy'|'futa_no_balls'|'futa_with_balls', body_preset, bust_preset, outfit_preset, custom_outfit_tags, outfit_state_mode, style_preset, lighting_preset, expr_preset [incl. 5 habituated mild-climax presets], pos_stage, pos_male_mode [incl. insect], pos_scene, enable_condom, enable_uterus_xray, enable_solo_insect_mode [boolean for 180 eligible solo scenes: 164 other solo incl. HSP16..HSP20, HSP36..HSP40 & HSP45 + MA1..MA11 & MA7A..MA7E, excl. BT01..BT08 & MA0; auto-applies composed expression when expr_preset is Auto], enable_hospital_anti_gore [boolean, default true; gates anti-gore/needle UC on HSP01..HSP46 while mask-ban stays always-on], solo_spread_mode: 'off'|'pure'|'cum', enable_solo_spread, pixiv_bar_censor: 'off'|'white'|'black'|'mosaic', other_use_scene_outfit, free_action_tags, free_action_prose, free_action_nsfw, etc.), NaiApiSettings (model, steps, scale, cfg_rescale, canvas_preset, iphone_wallpaper_mode: 'off'|'canvas_only'|'lockscreen', seed, batch_count, auto_upscale_replace), action_mode ('positions' | 'multi_angle' | 'other' | 'free'), and active_scene_id ('P01'..'P77' | 'MP01'..'MP15' | 'TN01'..'TN12' | 'BG01'..'BG20' | 'MA0'..'MA11' | 'MA7A'..'MA7E' | 'SF01'..'SF30' | 'KTD01'..'KTD60' | 'KT01'..'KT46' | 'PLD01'..'PLD22' | 'PL01'..'PL11' | 'CV01'..'CV07' | 'BT01'..'BT08' | 'HWD01'..'HWD15' | 'PS01'..'PS04' | 'CP01'..'CP12' | 'AFD01'..'AFD15' | 'ONS01'..'ONS55' | 'CAR01'..'CAR25' | 'MTS01'..'MTS15' | 'BCH01'..'BCH22' | 'HSP01'..'HSP46' | 'FREE').",
     inputSchema: {
       type: "object",
       properties: {
         character_config: {
           type: "object",
           description:
-            "Partial CharacterConfig fields to update on the webpage (e.g. char_tag, gender_mode, style_preset, expr_preset, pos_male_mode, enable_solo_insect_mode, solo_spread_mode, enable_condom, enable_uterus_xray).",
+            "Partial CharacterConfig fields to update on the webpage (e.g. char_tag, gender_mode, style_preset, expr_preset, pos_male_mode, enable_solo_insect_mode, enable_hospital_anti_gore, solo_spread_mode, enable_condom, enable_uterus_xray).",
         },
         api_settings: {
           type: "object",
@@ -1393,7 +1499,7 @@ const MCP_TOOLS = [
         },
         active_scene_id: {
           type: "string",
-          description: "Scene ID to activate, e.g. 'P22', 'MA10', 'MA7A', 'SF01', 'KTD01', 'KT01', 'PLD01', 'PL01', 'CV01', 'BT01', 'HWD01', 'PS01', 'CP01', 'AFD01', 'ONS01', 'CAR01', 'MTS01', 'BCH01', or 'FREE'.",
+          description: "Scene ID to activate, e.g. 'P22', 'MA10', 'MA7A', 'SF01', 'KTD01', 'KT01', 'PLD01', 'PL01', 'CV01', 'BT01', 'HWD01', 'PS01', 'CP01', 'AFD01', 'ONS01', 'CAR01', 'MTS01', 'BCH01', 'HSP01', or 'FREE'.",
         },
         checked_position_ids: {
           type: "array",
@@ -1403,7 +1509,7 @@ const MCP_TOOLS = [
         checked_other_action_ids: {
           type: "array",
           items: { type: "string" },
-          description: "Optional batch-checked TN01..TN12 / BG01..BG20 / SF01..SF30 / KTD01..KTD60 / KT01..KT46 / PLD01..PLD22 / PL01..PL11 / CV01..CV07 / BT01..BT08 / HWD01..HWD15 / PS01..PS04 / CP01..CP12 / AFD01..AFD15 / ONS01..ONS55 / CAR01..CAR25 / MTS01..MTS15 / BCH01..BCH22 other-action IDs.",
+          description: "Optional batch-checked TN01..TN12 / BG01..BG20 / SF01..SF30 / KTD01..KTD60 / KT01..KT46 / PLD01..PLD22 / PL01..PL11 / CV01..CV07 / BT01..BT08 / HWD01..HWD15 / PS01..PS04 / CP01..CP12 / AFD01..AFD15 / ONS01..ONS55 / CAR01..CAR25 / MTS01..MTS15 / BCH01..BCH22 / HSP01..HSP46 other-action IDs.",
         },
       },
     },
